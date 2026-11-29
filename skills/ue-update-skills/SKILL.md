@@ -7,8 +7,11 @@ description: Update devops_ue and the installed devops_ue skills - fetches devop
 
 ```
 powershell -NoProfile -ExecutionPolicy Bypass -File "<skill dir>/scripts/update_skills.ps1" -WhatIf [-ProjectDir "<project>"]
-powershell -NoProfile -ExecutionPolicy Bypass -File "<skill dir>/scripts/update_skills.ps1" [-ProjectDir "<project>"] [-NoPull] [-DevopsRoot "<devops_ue>"]
+powershell -NoProfile -ExecutionPolicy Bypass -File "<skill dir>/scripts/update_skills.ps1" [-ProjectDir "<project>"] [-Commit] [-NoPull] [-DevopsRoot "<devops_ue>"]
 ```
+
+The git part (fetch, move devops_ue, `-Commit` of the new devops_ue entry in the project) is done by
+`ue-update-devops\scripts\update_devops.ps1`; to update only devops_ue without reinstalling the skills use `ue-update-devops`.
 
 Talk to the user in their language.
 
@@ -32,5 +35,5 @@ Talk to the user in their language.
 
 The devops_ue commit change (`old -> new`) and the main incoming commits in a few words, where the skills were
 reinstalled, the check result, the `Time:` block. When devops_ue is a submodule and moved, the project now has a
-modified `devops_ue` entry: offer to commit it (`git add devops_ue`). The agent must be **restarted** to load the
+modified `devops_ue` entry: ask beforehand whether to commit it (`-Commit`, never pushes). The agent must be **restarted** to load the
 updated skills - say so.

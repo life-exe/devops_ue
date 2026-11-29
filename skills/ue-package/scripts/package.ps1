@@ -141,6 +141,8 @@ $WasmTools = Join-Path $EnginePath 'Engine\Platforms\Wasm\Build\Tools'
 $EnginePython = Join-Path $EnginePath 'Engine\Binaries\ThirdParty\Python3\Win64\python.exe'
 if ($isWasm) {
     if ($Target -ne 'Game') { throw 'Wasm packages only the Game target (no client/server in the browser).' }
+    $bv = Read-Text (Join-Path $EnginePath 'Engine\Build\Build.version') | ConvertFrom-Json
+    if ([version]"$($bv.MajorVersion).$($bv.MinorVersion)" -lt [version]'5.9') { throw "Web (Wasm) needs Unreal Engine 5.9+, engine is $($bv.MajorVersion).$($bv.MinorVersion) ($EnginePath)" }
     if (-not (Test-Path -LiteralPath (Join-Path $EnginePath 'Engine\Platforms\Wasm'))) {
         throw "This engine has no Wasm platform ($EnginePath\Engine\Platforms\Wasm): add it in the Epic Launcher (engine Options -> Target platforms -> Wasm), UE 5.9+."
     }

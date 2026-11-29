@@ -21,6 +21,8 @@ the result is `ue-package`; uploading is `ue-web-deploy`.
 * `-Maps`: only these maps and their dependencies (`+` separated); default is the project's packaging settings.
 * `Client` / `Server` need a source-built engine and `<Name>Client/Server.Target.cs`
   (`devops_ue\targets\create_*_target.bat`); the script stops with the reason otherwise.
+* `Wasm` needs UE 5.9+ with `Engine\Platforms\Wasm` and only the `Game` target; the script stops with the reason
+  otherwise (first-time web setup is `ue-web-setup`).
 * `-WhatIf` prints the RunUAT command without running.
 * The editor must not hold the project's binaries (Live Coding) during the C++ build - the script warns when it is open.
 

@@ -141,6 +141,14 @@ if ($Target -ne 'Game') {
         throw "No ${targetRules}: create it with devops_ue\targets\create_${Target}_target.bat (or let ue-package create it)"
     }
 }
+if ($Platform -eq 'Wasm') {
+    $bv = Read-Text (Join-Path $EnginePath 'Engine\Build\Build.version') | ConvertFrom-Json
+    if ([version]"$($bv.MajorVersion).$($bv.MinorVersion)" -lt [version]'5.9') { throw "Web (Wasm) needs Unreal Engine 5.9+, engine is $($bv.MajorVersion).$($bv.MinorVersion) ($EnginePath)" }
+    if ($Target -ne 'Game') { throw 'Wasm cooks only the Game target (no client/server in the browser).' }
+    if (-not (Test-Path -LiteralPath (Join-Path $EnginePath 'Engine\Platforms\Wasm'))) {
+        throw "This engine has no Wasm platform ($EnginePath\Engine\Platforms\Wasm): add it in the Epic Launcher (engine Options -> Target platforms -> Wasm)."
+    }
+}
 
 # ---------------------------------------------------------------------------------------------
 $uatPlatform = $Platform   # Wasm / Linux / Win64 are UAT platform names as they are

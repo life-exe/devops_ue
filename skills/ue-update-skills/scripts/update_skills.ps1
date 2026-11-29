@@ -1,9 +1,11 @@
 # Copyright LifeEXE. All Rights Reserved.
-# Updates devops_ue (git fetch + fast-forward / detached checkout of the remote branch) and reinstalls the devops_ue
-# skills into every place where they are already installed (Claude Code .claude\skills, Codex/OpenCode/Antigravity
-# .agents\skills, Antigravity ~\.gemini\antigravity\skills; user and project), then runs check_skills.ps1.
+# Updates devops_ue (ue-update-devops\scripts\update_devops.ps1: fetch + detached checkout / fast-forward of the
+# remote branch) and reinstalls the devops_ue skills into every place where they are already installed (Claude Code
+# .claude\skills, Codex/OpenCode/Antigravity .agents\skills, Antigravity ~\.gemini\antigravity\skills; user and
+# project), then runs check_skills.ps1.
 #   update_skills.ps1 -WhatIf                     # only show: incoming commits, where the skills are installed
 #   update_skills.ps1                             # update devops_ue and reinstall the skills
+#   update_skills.ps1 -Commit                     # ... and commit the new devops_ue entry in the project (no push)
 #   update_skills.ps1 -NoPull                     # only reinstall from the current devops_ue
 #   update_skills.ps1 -ProjectDir C:\Game         # project that holds devops_ue (default: current folder)
 #   update_skills.ps1 -DevopsRoot C:\Tools\devops_ue
@@ -13,6 +15,7 @@ param(
     [string]$ProjectDir = '',
     [string]$DevopsRoot = '',
     [switch]$NoPull,
+    [switch]$Commit,
     [switch]$WhatIf
 )
 
@@ -22,12 +25,6 @@ $ScriptTimer = [Diagnostics.Stopwatch]::StartNew()
 function Write-Step([string]$Text) { Write-Host "`n== $Text" -ForegroundColor Cyan }
 function Test-DevopsRoot([string]$Dir) {
     $Dir -and (Test-Path -LiteralPath (Join-Path $Dir 'setup.bat')) -and (Test-Path -LiteralPath (Join-Path $Dir 'skills\install_skills.bat'))
-}
-# git without throwing on stderr; returns the output lines, $LASTEXITCODE is kept
-function Invoke-Git([string]$Dir, [string[]]$Arguments) {
-    $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-    try { return @(& git -C $Dir @Arguments 2>&1 | ForEach-Object { "$_" }) }
-    finally { $ErrorActionPreference = $prev }
 }
 
 # ---------------------------------------------------------------------------------------------
@@ -56,58 +53,17 @@ Write-Host "devops_ue: $DevopsRoot"
 Write-Host "project:   $ProjectRoot"
 
 # ---------------------------------------------------------------------------------------------
-$oldHead = ''; $newHead = ''; $superproject = ''
+# git part = ue-update-devops (the copy in devops_ue first: it is the freshest)
 if ($NoPull) { Write-Host 'Pull skipped (-NoPull).' }
 else {
-    Write-Step 'Updating devops_ue'
-    if (-not (Get-Command git -ErrorAction SilentlyContinue)) { throw 'git not found' }
-    if ((Invoke-Git $DevopsRoot @('rev-parse', '--is-inside-work-tree')) -ne 'true') { throw "$DevopsRoot is not a git checkout; update it by hand or use -NoPull" }
-    $superproject = "$(Invoke-Git $DevopsRoot @('rev-parse', '--show-superproject-working-tree'))".Trim()
-    $dirty = @(Invoke-Git $DevopsRoot @('status', '--porcelain', '--ignore-submodules=all') | Where-Object { $_ })
-    if ($dirty) {
-        Write-Host ($dirty -join "`n")
-        if ($WhatIf) { Write-Host 'WARNING: devops_ue has local changes (above): the real run will stop here. Commit/stash them or use -NoPull.' -ForegroundColor Yellow }
-        else { throw "devops_ue has local changes (above). Commit/stash them or run with -NoPull." }
-    }
-
-    # branch: .gitmodules "branch" of the superproject, otherwise the remote default branch
-    $branch = ''
-    if ($superproject) {
-        # [IO.Path]::GetRelativePath is .NET Core only - Windows PowerShell 5.1 has no such method
-        $superFull = [IO.Path]::GetFullPath($superproject).TrimEnd('\')
-        $rel = $DevopsRoot.TrimEnd('\')
-        if ($rel.StartsWith($superFull + '\', [StringComparison]::OrdinalIgnoreCase)) { $rel = $rel.Substring($superFull.Length + 1) }
-        $rel = $rel.Replace('\', '/')
-        $name = "$(Invoke-Git $superproject @('config', '-f', '.gitmodules', '--get-regexp', '^submodule\..*\.path$') | Where-Object { $_ -match "\s$([regex]::Escape($rel))$" } | Select-Object -First 1)"
-        if ($name -match '^submodule\.(.+)\.path\s') { $branch = "$(Invoke-Git $superproject @('config', '-f', '.gitmodules', "submodule.$($Matches[1]).branch"))".Trim() }
-    }
-    if (-not $branch) {
-        $sym = Invoke-Git $DevopsRoot @('ls-remote', '--symref', 'origin', 'HEAD') | Where-Object { $_ -match '^ref: refs/heads/(\S+)\s+HEAD' } | Select-Object -First 1
-        if ($sym -match '^ref: refs/heads/(\S+)') { $branch = $Matches[1] }
-    }
-    if (-not $branch) { throw 'Cannot find the remote branch of devops_ue (no network?). Use -NoPull to reinstall from the current files.' }
-
-    $out = Invoke-Git $DevopsRoot @('fetch', 'origin', $branch)
-    if ($LASTEXITCODE -ne 0) { Write-Host ($out -join "`n"); throw "git fetch origin $branch failed" }
-    $oldHead = "$(Invoke-Git $DevopsRoot @('rev-parse', 'HEAD'))".Trim()
-    $target = "$(Invoke-Git $DevopsRoot @('rev-parse', 'FETCH_HEAD'))".Trim()
-    $incoming = @(Invoke-Git $DevopsRoot @('log', '--oneline', '--no-decorate', "HEAD..$target"))
-    $local = @(Invoke-Git $DevopsRoot @('log', '--oneline', '--no-decorate', "$target..HEAD"))
-    Write-Host "branch: origin/$branch, $($incoming.Count) new commit(s)"
-    $incoming | Select-Object -First 30 | ForEach-Object { Write-Host "  $_" }
-    if ($incoming.Count -gt 30) { Write-Host "  ... and $($incoming.Count - 30) more" }
-    if ($local.Count) { throw "devops_ue has $($local.Count) commit(s) that are not on origin/$branch; push or reset them first, or use -NoPull." }
-
-    if ($incoming.Count -eq 0) { Write-Host 'devops_ue is up to date.' }
-    elseif ($WhatIf) { Write-Host "[WhatIf] devops_ue would be moved to origin/$branch" }
-    else {
-        $current = "$(Invoke-Git $DevopsRoot @('symbolic-ref', '-q', '--short', 'HEAD'))".Trim()
-        if ($current) { $out = Invoke-Git $DevopsRoot @('merge', '--ff-only', $target) }   # a clone on a branch
-        else { $out = Invoke-Git $DevopsRoot @('checkout', '--detach', $target) }         # a submodule (detached HEAD)
-        if ($LASTEXITCODE -ne 0) { Write-Host ($out -join "`n"); throw 'Updating devops_ue failed' }
-        $newHead = "$(Invoke-Git $DevopsRoot @('rev-parse', 'HEAD'))".Trim()
-        Write-Host "devops_ue: $($oldHead.Substring(0, 7)) -> $($newHead.Substring(0, 7))" -ForegroundColor Green
-    }
+    $updDevops = @((Join-Path $DevopsRoot 'skills\ue-update-devops\scripts\update_devops.ps1'),
+        (Join-Path $PSScriptRoot '..\..\ue-update-devops\scripts\update_devops.ps1')) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    if (-not $updDevops) { throw 'ue-update-devops\scripts\update_devops.ps1 not found; use -NoPull' }
+    $updArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $updDevops, '-DevopsRoot', $DevopsRoot, '-NoSkillsCheck')
+    if ($Commit) { $updArgs += '-Commit' }
+    if ($WhatIf) { $updArgs += '-WhatIf' }
+    & powershell @updArgs
+    if ($LASTEXITCODE -ne 0) { throw 'Updating devops_ue failed (see above). Fix it, or use -NoPull to reinstall from the current files.' }
 }
 
 # ---------------------------------------------------------------------------------------------
@@ -173,9 +129,6 @@ Write-Step 'Check'
 $checkCode = $LASTEXITCODE
 
 Write-Step 'Next'
-if ($newHead -and $superproject) {
-    Write-Host "devops_ue moved to a new commit: commit it in the project when ready (git -C `"$superproject`" add devops_ue)."
-}
 Write-Host 'Restart your agent (Claude Code / Codex / OpenCode / Antigravity) to pick the updated skills up.'
 Write-Host "Time: $([int]$ScriptTimer.Elapsed.TotalSeconds) s"
 exit $checkCode
