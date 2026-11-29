@@ -30,6 +30,7 @@ Open your AI coding agent (Claude Code, Codex, OpenCode, Antigravity) in the fol
 ```text
 Connect devops_ue (https://github.com/life-exe/devops_ue) to the current folder. The folder may be empty. Go step by step and report the result of each step.
 
+0. First ask me which language to talk in: English or Russian. Use the chosen language for all questions and reports from now on.
 1. If the current folder is not a git repository yet, run `git init -b master`. If it is - keep it as is.
 2. If there is no devops_ue folder, run `git submodule add https://github.com/life-exe/devops_ue devops_ue`. If devops_ue is already in .gitmodules but the folder is empty, run `git submodule update --init devops_ue`.
 3. Run `update_submodules.bat` from inside the devops_ue folder.
