@@ -19,9 +19,11 @@ param(
     [Parameter(Mandatory)][string]$EnginePath,
     # 'Empty' = blank project + empty /Game/Maps/MainLevel, otherwise an engine template folder name (TP_ThirdPerson, TP_TopDownBP, ...)
     [string]$Template = 'Empty',
-    # genre variant of a C++ template (Combat, Platforming, SideScrolling, Shooter, Horror, Strategy, TwinStick, OffRoad, TimeTrial ...):
-    # becomes the start map / default game mode, like the "Variants" dropdown of the editor. Empty = the template's own default level.
-    # The files of all variants are copied either way, as the editor does.
+    # genre variant of a template, like the "Variants" dropdown of the editor (ue_info.ps1 -Templates lists them). Its level becomes
+    # the start map, its game mode the default one. Empty = the template's own default level.
+    # C++ templates (Combat, Platforming, SideScrolling, Shooter, Horror, ...): the files of all variants are copied either way.
+    # Blueprint templates (Combat, Platforming, SideScroller, All, ArenaShooter, ...): only the chosen variant's packs are copied;
+    # "All" copies every pack and keeps the template's level.
     [string]$Variant = '',
     # C++ template: remove the obvious comments of the template sources while copying (strip_comments.ps1: banners, "Constructor",
     # "// stub", comments that only repeat the declaration name; informative ones stay)
@@ -257,7 +259,7 @@ if ($Variant) {
     $variants = @(Get-TemplateVariants -TemplateDir $TemplateDir)
     $variantInfo = $variants | Where-Object { $_.Name -eq ($Variant -replace '^Variant_', '') } | Select-Object -First 1
     if (-not $variantInfo) {
-        $have = if ($variants) { ($variants | ForEach-Object Name) -join ', ' } else { 'none: Blueprint templates and old engines have no variants' }
+        $have = if ($variants) { ($variants | ForEach-Object Name) -join ', ' } else { 'none: this template / engine has no variants' }
         throw "$TemplateName has no variant '$Variant' (available: $have)"
     }
 }
@@ -291,6 +293,12 @@ if (Test-Path -LiteralPath $defsPath) {
             $levels = @($Matches[2] -split ',' | ForEach-Object { $_.Trim().Trim('"') } | Where-Object { $_ })
             $sharedPacks.Add([pscustomobject]@{ Mount = $Matches[1]; Levels = $levels })
         }
+    }
+}
+# Blueprint template variant: its packs (TemplateResources\...\Variant_X) are copied like the shared packs, into /Game/Variant_X
+if ($variantInfo) {
+    foreach ($pack in @($variantInfo.Packs)) {
+        if (-not ($sharedPacks | Where-Object { $_.Mount -eq $pack.Mount })) { $sharedPacks.Add($pack) }
     }
 }
 
@@ -376,7 +384,11 @@ if ($isEmpty) {
     Set-IniValue $defaultEngine $maps 'EditorStartupMap' "$mainMap.MainLevel"
 }
 else {
-    if ($variantInfo) {
+    if ($variantInfo -and -not $variantInfo.Map) {
+        # Blueprint "All": every variant pack is copied, the template's own level stays the start map
+        Write-Host "  variant $($variantInfo.Name): packs $($variantInfo.Folder), start map stays the template's"
+    }
+    elseif ($variantInfo) {
         # what the editor's "Variants" dropdown does: start map and game mode of the chosen genre
         $mapObject = "$($variantInfo.Map).$(($variantInfo.Map -split '/')[-1])"
         Set-IniValue $defaultEngine $maps 'GameDefaultMap' $mapObject

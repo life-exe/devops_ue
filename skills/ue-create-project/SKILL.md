@@ -66,13 +66,19 @@ Ask in this order. Use `AskUserQuestion` for choices; free text (project name) i
      `ue_info.ps1 -Templates -EnginePath "<path>" -Type Cpp|Blueprint`
      and ask which template (show `DisplayName`, pass `Name` to the script). Prefer `Category = Games`
      ones (Third Person, First Person, Top Down, Vehicle, ...).
-   * **Variant** - the `Variants` array of the chosen template in the same JSON (C++ templates of UE 5.6+: Third Person has
-     Combat / Platforming / SideScrolling, First Person Shooter / Horror, Top Down Strategy / TwinStick, Vehicle OffRoad /
-     TimeTrial). If it is not empty, ask which variant (options: the variants plus "Default template level" - the
-     template's own level; pass `-Variant <Name>` only for a variant). It is the editor's "Variants" dropdown: the variant
-     level becomes the start map and cooked map, its game mode the default one. All variants' code and content are copied
-     either way (as the editor does), so the variant can be switched later in Project Settings > Maps & Modes. Empty
-     `Variants` (Blueprint templates, other templates) -> do not ask.
+   * **Variant** - the `Variants` array of the chosen template in the same JSON (`VariantInfo` has display names and, for
+     Blueprint templates, descriptions). UE 5.6+ game templates have them in **both** C++ and Blueprint versions:
+     Third Person Combat / Platforming / SideScrolling (BP: SideScroller), First Person Shooter / Horror (BP: ArenaShooter /
+     SurvivalHorror), Top Down Strategy / TwinStick, Vehicle OffRoad / TimeTrial; Blueprint templates also have `All`.
+     If it is not empty, ask which variant (options: the variants plus "Default template level" - the template's own
+     level; pass `-Variant <Name>` only for a variant; more than 3 variants -> the main ones as options, the rest in the
+     question text). It is the editor's "Variants" dropdown: the variant level becomes the start map and cooked map, its
+     game mode the default one.
+     * C++: all variants' code and content are copied either way (as the editor does), so the variant can be switched
+       later in Project Settings > Maps & Modes.
+     * Blueprint: only the chosen variant's content pack is copied (`Content\Variant_<X>`); `All` copies every pack and
+       keeps the template's own level as the start map.
+     Empty `Variants` (other templates, old engines) -> do not ask.
    * **Template comments** (C++ template only): the engine templates carry hundreds of obvious comments
      ("/** Constructor */", "// stub", "/** Move Input Action */" above `MoveAction`). **Offer to clean them**
      (recommended: yes). To show what would go, run (read-only, writes nothing):

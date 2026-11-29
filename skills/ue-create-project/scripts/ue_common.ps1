@@ -99,26 +99,86 @@ function Get-TemplateDisplayName {
     return ''
 }
 
-# Genre variants of a C++ template (UE 5.6+: Content\Variant_<Name>\...\<Level>.umap). The editor's "Variants" dropdown only picks
-# the start map / game mode; the template files of all variants are always copied. Returns Name, Folder, Map (/Game/... without
-# the object suffix), GameMode (/Game/...BP_x.BP_x_C or '' when the variant has no game mode blueprint).
+# Start map and game mode blueprint of a variant folder whose files end up in /Game/<GameRel>:
+# Map (/Game/... without the object suffix), GameMode (/Game/...BP_x.BP_x_C or '' when there is no single game mode blueprint).
+function Get-VariantStartAssets {
+    param([Parameter(Mandatory)][string]$Dir, [Parameter(Mandatory)][string]$GameRel)
+    $root = (Resolve-Path -LiteralPath $Dir).Path.TrimEnd('\')
+    $toGame = { param($f) ("/Game/$GameRel/" + $f.FullName.Substring($root.Length + 1).Replace('\', '/')) -replace '\.[^./]+$', '' }
+    $map = Get-ChildItem -LiteralPath $root -Recurse -Filter '*.umap' -File | Sort-Object { $_.FullName.Length } | Select-Object -First 1
+    $gm = @(Get-ChildItem -LiteralPath $root -Recurse -Filter 'BP_*GameMode*.uasset' -File)
+    $gmPath = ''
+    if ($gm.Count -eq 1) { $p = & $toGame $gm[0]; $gmPath = "$p.$([IO.Path]::GetFileNameWithoutExtension($gm[0].Name))_C" }
+    [pscustomobject]@{ Map = $(if ($map) { & $toGame $map } else { '' }); GameMode = $gmPath }
+}
+
+# Genre variants of a template - the editor's "Variants" dropdown (UE 5.6+). Two layouts:
+# * C++ templates: all variants are inside the template (Content\Variant_<Name>\...\<Level>.umap) and always copied;
+#   the variant only picks the start map / game mode.
+# * Blueprint templates: Config\TemplateDefs.ini lists Variants=(Name=...,SharedContentPacks=((MountName="Variant_X")...)),
+#   the packs live in Templates\TemplateResources\<DetailLevel>\Variant_X and are copied into /Game/Variant_X only for the
+#   chosen variant ("All" = every pack, no own start map).
+# Returns Name, DisplayName, Description, Folder, Map, GameMode (see Get-VariantStartAssets) and Packs (Mount, Levels; empty for C++).
 function Get-TemplateVariants {
     param([Parameter(Mandatory)][string]$TemplateDir)
 
     $content = Join-Path $TemplateDir 'Content'
     foreach ($dir in Get-ChildItem -LiteralPath $content -Directory -Filter 'Variant_*' -ErrorAction SilentlyContinue | Sort-Object Name) {
-        $map = Get-ChildItem -LiteralPath $dir.FullName -Recurse -Filter '*.umap' -File | Sort-Object { $_.FullName.Length } | Select-Object -First 1
-        if (-not $map) { continue }
-        $toGame = { param($f) '/Game/' + $f.FullName.Substring($content.TrimEnd('\').Length + 1).Replace('\', '/') -replace '\.[^./]+$', '' }
-        $gm = @(Get-ChildItem -LiteralPath $dir.FullName -Recurse -Filter 'BP_*GameMode*.uasset' -File)
-        $gmPath = ''
-        if ($gm.Count -eq 1) { $p = & $toGame $gm[0]; $gmPath = "$p.$([IO.Path]::GetFileNameWithoutExtension($gm[0].Name))_C" }
-        $mapPath = & $toGame $map
+        $assets = Get-VariantStartAssets -Dir $dir.FullName -GameRel $dir.Name
+        if (-not $assets.Map) { continue }
+        $name = $dir.Name.Substring('Variant_'.Length)
         [pscustomobject]@{
-            Name     = $dir.Name.Substring('Variant_'.Length)
-            Folder   = $dir.Name
-            Map      = $mapPath
-            GameMode = $gmPath
+            Name        = $name
+            DisplayName = $name
+            Description = ''
+            Folder      = $dir.Name
+            Map         = $assets.Map
+            GameMode    = $assets.GameMode
+            Packs       = @()
+        }
+    }
+
+    $defs = Join-Path $TemplateDir 'Config\TemplateDefs.ini'
+    if (-not (Test-Path -LiteralPath $defs)) { return }
+    $resources = Join-Path (Split-Path -Parent $TemplateDir) 'TemplateResources'
+    foreach ($line in [IO.File]::ReadAllLines($defs)) {
+        if ($line -notmatch '^Variants=\(Name="([^"]+)"') { continue }   # commented lines start with ';'
+        $name = $Matches[1]
+        $display = if ($line -match 'LocalizedDisplayNames=\(\(Language="en",Text="([^"]*)"') { $Matches[1] } else { $name }
+        $descr = if ($line -match 'LocalizedDescriptions=\(\(Language="en",Text="([^"]*)"') { $Matches[1] } else { '' }
+        $at = $line.IndexOf('SharedContentPacks=')
+        $packs = @()
+        if ($at -ge 0) {
+            # one pack = "(DetailLevels=(Standard),MountName="Variant_X")", keys in any order
+            foreach ($m in [regex]::Matches($line.Substring($at), '\((?:[^()]|\([^()]*\))*MountName="[^"]+"(?:[^()]|\([^()]*\))*\)')) {
+                $body = $m.Value
+                $mount = ([regex]::Match($body, 'MountName="([^"]+)"')).Groups[1].Value
+                $levels = @()
+                $lm = [regex]::Match($body, 'DetailLevels=\(([^)]*)\)')
+                if ($lm.Success) { $levels = @($lm.Groups[1].Value -split ',' | ForEach-Object { $_.Trim().Trim('"') } | Where-Object { $_ }) }
+                $packs += [pscustomobject]@{ Mount = $mount; Levels = $levels }
+            }
+        }
+        if (-not $packs) { continue }
+        # one Variant_* pack (helper packs like Weapons / Input aside) -> its level and game mode are the start ones;
+        # several ("All") -> the template's own level stays
+        $assets = [pscustomobject]@{ Map = ''; GameMode = '' }
+        $main = @($packs | Where-Object { $_.Mount -like 'Variant_*' })
+        if ($main.Count -ne 1 -and $packs.Count -eq 1) { $main = @($packs) }
+        if ($main.Count -eq 1) {
+            foreach ($level in @($main[0].Levels) + @('Standard', 'High')) {
+                $packContent = Join-Path $resources "$level\$($main[0].Mount)\Content"
+                if (Test-Path -LiteralPath $packContent) { $assets = Get-VariantStartAssets -Dir $packContent -GameRel $main[0].Mount; break }
+            }
+        }
+        [pscustomobject]@{
+            Name        = $name
+            DisplayName = $display
+            Description = $descr
+            Folder      = (($packs | ForEach-Object Mount) -join ', ')
+            Map         = $assets.Map
+            GameMode    = $assets.GameMode
+            Packs       = $packs
         }
     }
 }
@@ -138,12 +198,15 @@ function Get-UnrealTemplates {
 
         $category = ''
         foreach ($line in [IO.File]::ReadAllLines($defs)) { if ($line -match '^Categories=(.+)$') { $category = $Matches[1].Trim(); break } }
+        $variants = @(Get-TemplateVariants -TemplateDir $dir.FullName)
 
         [pscustomobject]@{
             Name        = $dir.Name
             DisplayName = Get-TemplateDisplayName $defs
             Category    = $category
-            Variants    = @(Get-TemplateVariants -TemplateDir $dir.FullName | ForEach-Object Name)
+            Variants    = @($variants | ForEach-Object Name)
+            # display name + description (Blueprint templates have them in TemplateDefs.ini) for the question to the user
+            VariantInfo = @($variants | ForEach-Object { [pscustomobject]@{ Name = $_.Name; DisplayName = $_.DisplayName; Description = $_.Description } })
         }
     }
 }
