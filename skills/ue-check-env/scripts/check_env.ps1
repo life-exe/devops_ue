@@ -57,6 +57,16 @@ if ($engine) {
     $ver = [version]$engine.MajorMinor
     if ($ver -ge [version]'5.9' -and (Test-Path -LiteralPath $wasm)) { Add-Row 'UE Wasm platform' 'ok' $engine.Version @('web', 'deploy') 'web build' '' }
     else { Add-Row 'UE Wasm platform' 'missing' $engine.Version @('web', 'deploy') 'web build' 'UE 5.9+ with web libraries (Launcher: Options > Wasm)' ; $wasm = $null }
+
+    # project templates: ue-create-project copies <engine>\Templates\TP_* (TP_Blank/TP_BlankBP for an empty project)
+    $templatesDir = Join-Path $engine.Path 'Templates'
+    $tpCount = @(Get-ChildItem -LiteralPath $templatesDir -Directory -Filter 'TP_*' -ErrorAction SilentlyContinue).Count
+    if ((Test-Path -LiteralPath (Join-Path $templatesDir 'TP_Blank')) -and (Test-Path -LiteralPath (Join-Path $templatesDir 'TP_BlankBP'))) {
+        Add-Row 'UE Templates' 'ok' "$tpCount templates" @('create') 'new project' ''
+    }
+    else {
+        Add-Row 'UE Templates' 'missing' $(if ($tpCount) { "$tpCount templates, no TP_Blank/TP_BlankBP" } else { '' }) @('create') 'new project' 'Epic Games Launcher > Unreal Engine > Library > engine version > Options > Templates and Feature Packs > Apply'
+    }
 }
 
 # Visual Studio C++ toolset (C++ projects, Wasm needs a C++ module)

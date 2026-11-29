@@ -244,7 +244,9 @@ Test-SkillCopy $DevopsSource
 $isEmpty = $Template -eq 'Empty'
 if ($isEmpty) { $TemplateName = if ($Type -eq 'Cpp') { 'TP_Blank' } else { 'TP_BlankBP' } } else { $TemplateName = $Template }
 $TemplateDir = Join-Path $EnginePath "Templates\$TemplateName"
-if (-not (Test-Path -LiteralPath (Join-Path $TemplateDir "$TemplateName.uproject"))) { throw "Template not found: $TemplateDir" }
+if (-not (Test-Path -LiteralPath (Join-Path $TemplateDir "$TemplateName.uproject"))) {
+    throw "Template not found: $TemplateDir. Install the engine templates: Epic Games Launcher > Unreal Engine > Library > engine version > Options > Templates and Feature Packs > Apply"
+}
 $templateHasSource = Test-Path -LiteralPath (Join-Path $TemplateDir 'Source')
 if ($Type -eq 'Cpp' -and -not $templateHasSource) { throw "$TemplateName is a Blueprint template, pick its C++ version." }
 if ($Type -eq 'Blueprint' -and $templateHasSource) { throw "$TemplateName is a C++ template, pick its Blueprint version." }

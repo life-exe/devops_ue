@@ -1,6 +1,6 @@
 ---
 name: ue-check-env
-description: Check that this machine has everything the devops_ue skills need - Unreal Engine 5 (and its Wasm platform), Visual Studio C++, Git, Git LFS, git user, clang-format, Python (system and engine), Playwright, emscripten, winget, Node.js, npm, Vercel CLI, GitHub CLI, butler, Windows long paths, free disk space - with versions, login state and the fix for each missing item. Use before creating a project, setting up the web or deploying, or when asked to check / verify the environment, tools or prerequisites.
+description: Check that this machine has everything the devops_ue skills need - Unreal Engine 5 (its Wasm platform and project templates), Visual Studio C++, Git, Git LFS, git user, clang-format, Python (system and engine), Playwright, emscripten, winget, Node.js, npm, Vercel CLI, GitHub CLI, butler, Windows long paths, free disk space - with versions, login state and the fix for each missing item. Use before creating a project, setting up the web or deploying, or when asked to check / verify the environment, tools or prerequisites.
 ---
 
 # Check the environment

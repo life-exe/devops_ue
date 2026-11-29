@@ -197,6 +197,7 @@ foreach ($key in $catalog.Keys) {
 $manual = @()
 if (-not $engine) { $manual += 'Unreal Engine 5: Epic Games Launcher > Unreal Engine > Library (launcher: winget install --id EpicGames.EpicGamesLauncher -e)' }
 elseif ([version]$engine.MajorMinor -ge [version]'5.9' -and -not (Test-Path -LiteralPath $wasmDir)) { $manual += "UE Wasm platform: Launcher > $($engine.MajorMinor) > Options > Wasm" }
+if ($engine -and -not (Test-Path -LiteralPath (Join-Path $engine.Path 'Templates\TP_BlankBP'))) { $manual += "UE Templates: Launcher > $($engine.MajorMinor) > Options > Templates and Feature Packs" }
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
 $hasVc = (Test-Path -LiteralPath $vswhere) -and (Test-Run $vswhere @('-latest', '-products', '*', '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath')) -and
     ((& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath 2>$null) -ne $null)

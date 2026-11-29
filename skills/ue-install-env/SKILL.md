@@ -16,7 +16,7 @@ Talk to the user in their language. Installing changes the machine: **always pla
 
 1. Run `install_env.ps1 -WhatIf`. It marks every tool `[ok]` / `[todo]` (with how it would be installed) /
    `[ask]` / `[skip]` and lists the **manual** items it never automates:
-   Unreal Engine (Epic Games Launcher), the UE Wasm platform (Launcher options), Visual Studio C++
+   Unreal Engine (Epic Games Launcher), the UE Wasm platform and the engine templates (Launcher options), Visual Studio C++
    ("Game development with C++" workload), Windows long paths (elevated PowerShell).
 2. Show the plan as a table. Ask (`AskUserQuestion`, multiSelect) which `[todo]` items to install; recommend all.
    Mention costs: emsdk downloads ~1 GB to `C:\emsdk`; winget installers may show a **UAC prompt** the user must accept;
