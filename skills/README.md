@@ -24,6 +24,7 @@
 | `ue-plugin-package` | Packages a plugin with UAT BuildPlugin for chosen platforms, checks binaries, optional zip / Fab strict includes |
 | `ue-target-create` | Creates Client / Server / Editor target rules (`Source\<Name>Client.Target.cs` ...) from the project's game target |
 | `ue-help` | Lists all skills with descriptions, scripts and parameters, where they are installed; recommends a skill for a task |
+| `ue-update-skills` | Pulls devops_ue from its remote and reinstalls the skills into every place they are installed (user and project), then runs `check_skills.ps1`; `-WhatIf` shows incoming commits first |
 
 The same overview without an agent: `powershell -ExecutionPolicy Bypass -File ue-help\scripts\skills_info.ps1`
 (`-Name <skill>` details, `-Full` everything, `-Where` install folders, `-Format Markdown|Json`, `-Lang ru|en|both`).
@@ -65,6 +66,8 @@ tool's docs at the time of writing - if an agent does not see the skills, check 
   `devops_ue\skills` by SHA256 and reports stale ones; run it any time:
   `powershell -ExecutionPolicy Bypass -File devops_ue\skills\check_skills.ps1`.
   The skill scripts also warn when the copy they run from differs from the project's `devops_ue`.
+* To update later: `/ue-update-skills` (or `powershell -ExecutionPolicy Bypass -File devops_ue\skills\ue-update-skills\scripts\update_skills.ps1 -WhatIf`,
+  then without `-WhatIf`) pulls devops_ue and reinstalls the skills everywhere they are already installed.
 
 ## Usage
 

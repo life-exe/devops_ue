@@ -4,12 +4,13 @@
 
 Тестовый проект: `HotShell` (C++) и `HotShellBP` (Blueprint). Каждый проект — своя папка: вы создаёте её,
 делаете `git init` и добавляете `devops_ue` сабмодулем, а скил создаёт проект прямо в ней.
+`<папка проектов>` в командах ниже — ваша папка с проектами Unreal, например `D:\Projects`.
 
 ## 0. Папка HotShell и установка скилов
 
 ```powershell
-mkdir C:\_Projects\UnrealEngine\HotShell
-cd C:\_Projects\UnrealEngine\HotShell
+mkdir <папка проектов>\HotShell
+cd <папка проектов>\HotShell
 git init
 git submodule add https://github.com/life-exe/devops_ue
 devops_ue\skills\install_skills.bat
@@ -50,8 +51,8 @@ devops_ue\skills\install_skills.bat
 Подготовить вторую папку так же; здесь проверим глобальную установку (**G**):
 
 ```powershell
-mkdir C:\_Projects\UnrealEngine\HotShellBP
-cd C:\_Projects\UnrealEngine\HotShellBP
+mkdir <папка проектов>\HotShellBP
+cd <папка проектов>\HotShellBP
 git init
 git submodule add https://github.com/life-exe/devops_ue
 devops_ue\skills\install_skills.bat global
@@ -109,10 +110,10 @@ devops_ue\skills\install_skills.bat global
 
 - удалить проект на Vercel, черновик на itch, приватный репозиторий `HotShellBP` на GitHub
 - удалить папки `HotShell` и `HotShellBP`; если не даёт длина путей:
-  `rd /s /q "\\?\C:\_Projects\UnrealEngine\HotShellBP"`
+  `rd /s /q "\\?\<папка проектов>\HotShellBP"`
 - глобальные скилы помнят путь к `HotShellBP\devops_ue`: после удаления папки удалите их из
   `%USERPROFILE%\.claude\skills\` или переустановите `install_skills.bat global` из другого devops_ue
-  (например, `ShootThemUp\devops_ue`)
+  (например, из `devops_ue` другого вашего проекта)
 
 ## Время
 

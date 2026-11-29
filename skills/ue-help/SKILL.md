@@ -42,10 +42,10 @@ there, otherwise its Russian text falls back to English.
    * code: `ue-format`, `ue-run-tests`, `ue-add-test`, `ue-docs`, `ue-plugin-create`, `ue-plugin-package`
    * build and release: `ue-target-create`, `ue-cook`, `ue-package`
    * web: `ue-web-setup`, `ue-web-deploy`
-   * help: `ue-help`
+   * help: `ue-help`, `ue-update-skills`
 
    For one skill (`-Name ue-cook`) the terminal output with its parameters is enough, no HTML needed unless asked.
 4. If the user described a task, name the one or two skills that fit and the next step ("run `/ue-cook`").
 5. A skill listed by the script but missing from the agent's list means the installed copy is old: run
-   `devops_ue\skills\install_skills.bat` (see `check_skills.ps1`).
+   `devops_ue\skills\install_skills.bat` (see `check_skills.ps1`), or `/ue-update-skills` to pull devops_ue and reinstall everywhere.
 6. A new skill falls into the "Other" group on the page until it is added to the `$groups` map in `skills_info.ps1`.
