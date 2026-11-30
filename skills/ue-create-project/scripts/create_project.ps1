@@ -28,6 +28,10 @@ param(
     # C++ template: remove the obvious comments of the template sources while copying (strip_comments.ps1: banners, "Constructor",
     # "// stub", comments that only repeat the declaration name; informative ones stay)
     [switch]$StripComments,
+    # C++ project: short class prefix (ShootThemUp -> STU, Firebreak -> FB): the game mode becomes A<Prefix>GameMode and the
+    # template classes ATP_ThirdPersonCharacter -> A<Prefix>Character (module, API macro and targets keep the project name).
+    # Empty = class names use the project name (AShootThemUpGameMode). Written to AGENTS.md for new classes.
+    [string]$ClassPrefix = '',
     [Parameter(Mandatory)][string]$Copyright,
     [string]$CompanyName = '',
     [string]$EngineAssociation = '',
@@ -177,6 +181,13 @@ function Get-IniValue([string]$Path, [string]$Key) {
     return ''
 }
 
+# Template class names (the template name followed by an upper-case letter: TP_ThirdPersonCharacter, UTP_VehicleAdvUI)
+# get the class prefix; the module name (TP_ThirdPerson.h, TP_THIRDPERSON_API, LogTP_ThirdPerson) is left to Replace-TemplateName.
+function Replace-TemplateClassNames([string]$Text, [string]$From, [string]$Prefix) {
+    if (-not $Prefix) { return $Text }
+    return [regex]::Replace($Text, [regex]::Escape($From) + '(?=[A-Z])', $Prefix.Replace('$', '$$'))
+}
+
 function Replace-TemplateName([string]$Text, [string]$From, [string]$To) {
     $Text = $Text.Replace($From.ToUpperInvariant(), $To.ToUpperInvariant())
     $Text = $Text.Replace($From.ToLowerInvariant(), $To.ToLowerInvariant())
@@ -273,6 +284,14 @@ if ($Variant) {
     }
 }
 
+$ClassPrefix = $ClassPrefix.Trim()
+if ($ClassPrefix) {
+    if ($Type -ne 'Cpp') { Add-Warning "-ClassPrefix is for C++ projects; ignored for a Blueprint project"; $ClassPrefix = '' }
+    elseif ($ClassPrefix -cnotmatch '^[A-Z][A-Za-z0-9]{0,7}_?$') { throw "-ClassPrefix '$ClassPrefix': a letter first (upper case), then up to 7 letters/digits, an optional trailing '_' (STU, FB)" }
+}
+# A<GameMode>: the base game mode class without the A
+$GameModeName = if ($ClassPrefix) { "${ClassPrefix}GameMode" } else { "${ProjectName}GameMode" }
+
 $Copyright = $Copyright.Trim() -replace '^//\s*', ''
 $CopyrightLine = "// $Copyright"
 $ApiMacro = "$($ProjectName.ToUpperInvariant())_API"
@@ -281,6 +300,7 @@ $UProjectPath = Join-Path $ProjectRoot "$ProjectName.uproject"
 Write-Host "Project : $ProjectRoot ($Type)"
 Write-Host "Engine  : $EnginePath ($($engineInfo.Version), association '$EngineAssociation')"
 Write-Host "Template: $TemplateName$(if ($isEmpty) { ' + empty MainLevel' })$(if ($variantInfo) { ", variant $($variantInfo.Name)" })"
+if ($Type -eq 'Cpp') { Write-Host "Classes : $(if ($ClassPrefix) { "prefix $ClassPrefix (A${GameModeName})" } else { "no prefix (A${GameModeName})" })" }
 Write-Host "Devops  : $DevopsSource ($DevopsMode)"
 
 # ---------------------------------------------------------------------------------------------
@@ -321,9 +341,14 @@ foreach ($file in Get-ChildItem -LiteralPath $TemplateDir -Recurse -File -Force)
     if ($skip) { continue }
 
     $ext = $file.Extension.ToLowerInvariant()
+    # class prefix: C++ sources and config (class names), not the .cs target rules (TP_ThirdPersonEditorTarget stays <Project>EditorTarget)
+    $classFile = $ext -in '.h', '.cpp', '.ini'
     $destRel = $rel
     if ($rel.StartsWith('Source/', [StringComparison]::OrdinalIgnoreCase)) {
-        $destRel = Replace-TemplateName $rel $TemplateName $ProjectName
+        $dirPart = Split-Path -Parent $rel
+        $leaf = Split-Path -Leaf $rel
+        if ($classFile) { $leaf = Replace-TemplateClassNames $leaf $TemplateName $ClassPrefix }
+        $destRel = Replace-TemplateName "$dirPart/$leaf" $TemplateName $ProjectName
     }
     elseif ($textExtensions -contains $ext) {
         $dirPart = Split-Path -Parent $rel
@@ -333,7 +358,9 @@ foreach ($file in Get-ChildItem -LiteralPath $TemplateDir -Recurse -File -Force)
     $dest = Join-Path $ProjectRoot ($destRel.Replace('/', '\'))
 
     if ($textExtensions -contains $ext) {
-        Write-Text $dest (Replace-TemplateName (Read-Text $file.FullName) $TemplateName $ProjectName)
+        $text = Read-Text $file.FullName
+        if ($classFile) { $text = Replace-TemplateClassNames $text $TemplateName $ClassPrefix }
+        Write-Text $dest (Replace-TemplateName $text $TemplateName $ProjectName)
     }
     else {
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
@@ -412,7 +439,7 @@ else {
 if ($mainMap) { Add-IniLine $defaultGame '/Script/UnrealEd.ProjectPackagingSettings' "+MapsToCook=(FilePath=`"$mainMap`")" }
 
 if ($Type -eq 'Cpp') {
-    if ($isEmpty) { Set-IniValue $defaultEngine $maps 'GlobalDefaultGameMode' "/Script/$ProjectName.${ProjectName}GameMode" }
+    if ($isEmpty) { Set-IniValue $defaultEngine $maps 'GlobalDefaultGameMode' "/Script/$ProjectName.$GameModeName" }
 
     # Template assets reference /Script/<TemplateName> classes - redirect them to the new module (same as the editor's New Project wizard).
     if (-not $isEmpty) {
@@ -424,7 +451,7 @@ if ($Type -eq 'Cpp') {
             foreach ($m in [regex]::Matches((Read-Text $h.FullName), '(?:UCLASS|USTRUCT|UENUM|UINTERFACE)\s*\([^)]*\)\s*(?:class|struct|enum(?:\s+class)?)\s+(?:\w+_API\s+)?([AUFIE]?)(\w+)')) {
                 $oldName = $m.Groups[2].Value
                 if ($oldName -notmatch [regex]::Escape($TemplateName)) { continue }
-                $newName = Replace-TemplateName $oldName $TemplateName $ProjectName
+                $newName = Replace-TemplateName (Replace-TemplateClassNames $oldName $TemplateName $ClassPrefix) $TemplateName $ProjectName
                 Add-IniLine $defaultEngine $engineSection "+ActiveClassRedirects=(OldClassName=`"$oldName`",NewClassName=`"$newName`")"
             }
         }
@@ -438,18 +465,18 @@ if ($Type -eq 'Cpp' -and $StripComments -and -not $isEmpty) {
 }
 
 if ($Type -eq 'Cpp') {
-    Write-Step "Creating A${ProjectName}GameMode and copyright headers"
+    Write-Step "Creating A${GameModeName} and copyright headers"
 
     $moduleDir = Join-Path $ProjectRoot "Source\$ProjectName"
     $existingGameMode = Get-ChildItem -LiteralPath (Join-Path $ProjectRoot 'Source') -Recurse -Filter '*.h' -File |
-        Where-Object { (Read-Text $_.FullName) -match "class\s+(?:\w+_API\s+)?A${ProjectName}GameMode\b" } | Select-Object -First 1
+        Where-Object { (Read-Text $_.FullName) -match "class\s+(?:\w+_API\s+)?A${GameModeName}\b" } | Select-Object -First 1
     if ($existingGameMode) {
-        Write-Host "  A${ProjectName}GameMode already exists in template: $($existingGameMode.FullName)"
+        Write-Host "  A${GameModeName} already exists in template: $($existingGameMode.FullName)"
     }
     else {
-        foreach ($pair in @(@('GameMode.h.template', "${ProjectName}GameMode.h"), @('GameMode.cpp.template', "${ProjectName}GameMode.cpp"))) {
+        foreach ($pair in @(@('GameMode.h.template', "${GameModeName}.h"), @('GameMode.cpp.template', "${GameModeName}.cpp"))) {
             $text = Read-Text (Join-Path $SkillRoot "templates\$($pair[0])")
-            $text = $text.Replace('{{COPYRIGHT_LINE}}', $CopyrightLine).Replace('{{PROJECT_NAME}}', $ProjectName).Replace('{{API_MACRO}}', $ApiMacro)
+            $text = $text.Replace('{{COPYRIGHT_LINE}}', $CopyrightLine).Replace('{{GAME_MODE}}', $GameModeName).Replace('{{PROJECT_NAME}}', $ProjectName).Replace('{{API_MACRO}}', $ApiMacro)
             Write-Text (Join-Path $moduleDir $pair[1]) $text
             Write-Host "  created Source\$ProjectName\$($pair[1])"
         }
@@ -571,7 +598,13 @@ if (Test-Path -LiteralPath $agentsTemplate) {
     $projectTypeText = if ($Type -eq 'Cpp') { 'C++' } else { 'Blueprint' }
     $agents = (Read-Text $agentsTemplate).Replace('{{PROJECT_NAME}}', $ProjectName).Replace('{{PROJECT_TYPE}}', $projectTypeText).
         Replace('{{ENGINE_VERSION}}', $engineInfo.MajorMinor).Replace('{{COPYRIGHT_LINE}}', $CopyrightLine).
-        Replace('{{MAIN_MAP}}', $(if ($mainMap) { $mainMap } else { '-' }))
+        Replace('{{MAIN_MAP}}', $(if ($mainMap) { $mainMap } else { '-' })).Replace('{{GAME_MODE}}', $GameModeName)
+    # class prefix rule for new classes; the placeholder line goes away without a prefix (and for Blueprint projects)
+    $prefixRule = if ($ClassPrefix) {
+        "* Class prefix ``$ClassPrefix``: every new project class/struct/enum gets it after the Unreal letter - ``A${ClassPrefix}BaseCharacter``, " +
+        "``U${ClassPrefix}HealthComponent``, ``F${ClassPrefix}AmmoData``, ``E${ClassPrefix}WeaponState`` (files ``${ClassPrefix}BaseCharacter.h/.cpp``)."
+    } else { '' }
+    $agents = if ($prefixRule) { $agents.Replace('{{CLASS_PREFIX_RULE}}', $prefixRule) } else { [regex]::Replace($agents, '(?m)^\{\{CLASS_PREFIX_RULE\}\}\r?\n', '') }
     Write-Text (Join-Path $ProjectRoot 'AGENTS.md') $agents
     Write-Text (Join-Path $ProjectRoot 'CLAUDE.md') "@AGENTS.md`r`n"
     Write-Host '  AGENTS.md, CLAUDE.md'

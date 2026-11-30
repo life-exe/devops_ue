@@ -1,5 +1,5 @@
 {{COPYRIGHT_LINE}}
 
-#include "{{PROJECT_NAME}}GameMode.h"
+#include "{{GAME_MODE}}.h"
 
-A{{PROJECT_NAME}}GameMode::A{{PROJECT_NAME}}GameMode() {}
+A{{GAME_MODE}}::A{{GAME_MODE}}() {}

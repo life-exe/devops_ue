@@ -1,6 +1,6 @@
 ---
 name: ue-create-project
-description: Create a new Unreal Engine 5 project (C++ or Blueprint) wired up with devops_ue - asks for the project name, project type, copyright, engine version (auto-detected) and start map (empty MainLevel or an Unreal template), then creates the project, runs devops_ue setup, fills configs, copies .clang-format/.gitignore/bat scripts/skills/AGENTS.md, creates A<Name>GameMode for C++ projects and optionally packages the game. Use when asked to create/scaffold/start a new Unreal project.
+description: Create a new Unreal Engine 5 project (C++ or Blueprint) wired up with devops_ue - asks for the project name, project type, class prefix (C++), copyright, engine version (auto-detected) and start map (empty MainLevel or an Unreal template), then creates the project, runs devops_ue setup, fills configs, copies .clang-format/.gitignore/bat scripts/skills/AGENTS.md, creates A<Name>GameMode (or A<Prefix>GameMode) for C++ projects and optionally packages the game. Use when asked to create/scaffold/start a new Unreal project.
 ---
 
 # Create an Unreal Engine project
@@ -41,6 +41,17 @@ Ask in this order. Use `AskUserQuestion` for choices; free text (project name) i
    Offer the current folder and its parent. The target folder must not exist, be empty, or contain only
    `.git`, `.gitmodules`, `devops_ue`, `.claude`.
 3. **Project type** - `C++` or `Blueprint`.
+   * **Class prefix** (C++ only) - ask whether project classes get a short prefix derived from the name, as in Unreal
+     projects (`ShootThemUp` -> `ASTUBaseCharacter`). Options: two prefixes **you derive from the actual name**
+     (recommended first) + "No prefix (class names use the project name)". Derive from the words: CamelCase / `_`
+     words -> initials (`ShootThemUp` -> `STU`, `My_Racing_Game` -> `MRG`); one word -> split it into meaningful parts
+     (`Firebreak` = Fire+break -> `FB`) or take its first letters (`FIR`). 2-4 upper-case letters, not one of the
+     Unreal class letters alone (`A`, `U`, `F`, `E`, `I`, `S`, `T`). **No underscore** by default: Unreal style is
+     `ASTUCharacter`, not `ASTU_Character`; a user who types `STU_` gets it (`-ClassPrefix STU_`, allowed).
+     Pass `-ClassPrefix <Prefix>`. It renames the game mode (`A<Prefix>GameMode`) and the template's own classes
+     (`ATP_ThirdPersonCharacter` -> `A<Prefix>Character`, with class redirects for the template Blueprints); the module,
+     `<PROJECT>_API` and the target files keep the project name; template classes without the template name (variant
+     classes like `ACombatCharacter`) stay as they are. `AGENTS.md` gets the rule, so later classes use the prefix too.
 4. **Copyright** - **always ask, for Blueprint projects too; never invent or default it silently.**
    A Blueprint project has no sources now, but the copyright goes to `DefaultGame.ini` (`CopyrightNotice`),
    `devops_data\config.bat` (`COPYRIGHT_LINE`, used for generated Target/test files), `AGENTS.md`, and to the C++
@@ -91,7 +102,7 @@ Ask in this order. Use `AskUserQuestion` for choices; free text (project name) i
 
 Batch questions 3-7 into one or two `AskUserQuestion` calls where possible, but every one of them must be
 asked - none is skipped because of the project type. Before running, show a short summary of all answers
-(name, folder, type, company, **copyright**, engine, start map / template / variant, packaging) and get a confirmation.
+(name, folder, type, class prefix, company, **copyright**, engine, start map / template / variant, packaging) and get a confirmation.
 
 `AskUserQuestion` limits: 1-4 questions per call, 2-4 options per question, header up to 12 characters.
 Never add an option whose meaning is "type it yourself" - that is what the built-in "Other" is for.
@@ -102,7 +113,7 @@ Never add an option whose meaning is "type it yourself" - that is what the built
 powershell -NoProfile -ExecutionPolicy Bypass -File "<skill dir>/scripts/create_project.ps1" `
   -ProjectName "<Name>" (-ProjectDir "<project folder>" | -ParentDir "<parent>") -Type Cpp|Blueprint `
   -EnginePath "<engine path>" -EngineAssociation "<Association from ue_info>" `
-  -Template Empty|<TP_TemplateName> [-Variant <Combat|Shooter|...>] [-StripComments] -Copyright "<copyright>" [-CompanyName "<company>"] [-Package]
+  -Template Empty|<TP_TemplateName> [-Variant <Combat|Shooter|...>] [-ClassPrefix <STU>] [-StripComments] -Copyright "<copyright>" [-CompanyName "<company>"] [-Package]
 ```
 
 * Engine plugins with binaries of another engine build (Fab updated by the Launcher apart from the engine) make every
@@ -123,8 +134,8 @@ What the script does:
 2. Writes `<Name>.uproject` with the engine association.
 3. Config: `DefaultGame.ini` - ProjectID, ProjectName, CopyrightNotice, CompanyName, MapsToCook;
    `DefaultEngine.ini` - GameDefaultMap/EditorStartupMap (MainLevel), GlobalDefaultGameMode
-   (`/Script/<Name>.<Name>GameMode` for empty C++), ActiveGameNameRedirects/ActiveClassRedirects for C++ templates.
-4. C++: creates `Source/<Name>/<Name>GameMode.h/.cpp` (`A<Name>GameMode : AGameModeBase`) unless the template
+   (`/Script/<Name>.<Name>GameMode` or `.<Prefix>GameMode` for empty C++), ActiveGameNameRedirects/ActiveClassRedirects for C++ templates.
+4. C++: creates `Source/<Name>/<Name>GameMode.h/.cpp` (`A<Name>GameMode : AGameModeBase`; with `-ClassPrefix`: `<Prefix>GameMode`) unless the template
    already has it, and puts `// <copyright>` as the first line of every `.h/.cpp/.cs`.
 5. `git init` and adds `devops_ue` (submodule or copy) unless they already exist, runs `devops_ue\setup.bat`, sets `EnginePath` and
    `COPYRIGHT_LINE` in `devops_data\config.bat`.

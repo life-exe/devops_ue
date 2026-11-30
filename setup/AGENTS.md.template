@@ -7,7 +7,7 @@ Instructions for AI coding agents (Claude Code, Codex, Cursor, ...) working in t
 * Unreal Engine **{{ENGINE_VERSION}}**, **{{PROJECT_TYPE}}** project
 * Project file: `{{PROJECT_NAME}}.uproject`
 * Startup map: `{{MAIN_MAP}}`
-* Game module: `Source/{{PROJECT_NAME}}` (C++ projects), base game mode `A{{PROJECT_NAME}}GameMode`
+* Game module: `Source/{{PROJECT_NAME}}` (C++ projects), base game mode `A{{GAME_MODE}}`
 
 ## Repository layout
 
@@ -43,6 +43,7 @@ All scripts read paths from `devops_data\config.bat`.
   ```
 * Format code with `.clang-format` (Allman braces, 4 spaces, 140 columns) before committing.
 * Unreal naming: `A` actors, `U` UObjects/components, `F` structs, `E` enums, `I` interfaces, `b` prefix for bools.
+{{CLASS_PREFIX_RULE}}
 * Use `{{PROJECT_NAME}}_API` for exported classes; keep headers minimal and prefer forward declarations.
 * After adding/removing C++ files run `generate_project_files.bat`.
 
