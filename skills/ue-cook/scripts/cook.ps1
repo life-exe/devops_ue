@@ -150,6 +150,15 @@ if ($Platform -eq 'Wasm') {
     }
 }
 
+# engine plugins with binaries of another engine build (Fab) stop the headless cooker: cook without them
+$disablePlugins = @()
+$common = Join-Path $PSScriptRoot '..\..\ue-create-project\scripts\ue_common.ps1'
+if (Test-Path -LiteralPath $common) {
+    . $common
+    $stale = @(Get-HeadlessStalePlugins -EnginePath $EnginePath)
+    if ($stale) { $disablePlugins = @($stale | ForEach-Object Name); Add-Warning (Get-StalePluginsNote $stale) }
+}
+
 # ---------------------------------------------------------------------------------------------
 $uatPlatform = $Platform   # Wasm / Linux / Win64 are UAT platform names as they are
 $uatArgs = "BuildCookRun -project=`"$UProjectPath`" -platform=$uatPlatform -clientconfig=$Configuration -nop4 -utf8output -unattended"
@@ -163,6 +172,7 @@ switch ($Target) {
 }
 if ($Iterative) { $uatArgs += ' -iterate' }
 if ($Maps) { $uatArgs += " -map=$Maps" }
+if ($disablePlugins) { $uatArgs += " -AdditionalCookerOptions=`"-DisablePlugins=$($disablePlugins -join ',')`"" }
 
 Write-Step "BuildCookRun cook $Target $Platform $Configuration"
 Write-Host "  RunUAT $uatArgs"

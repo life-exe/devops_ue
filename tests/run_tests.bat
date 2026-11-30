@@ -14,7 +14,7 @@ call "%RunUATPath%" BuildCookRun ^
 -project="%ProjectPath%" ^
 -platform="%Platform%" ^
 -clientconfig="%Configuration%" ^
--build -cook -ubtargs="-UnoptimizedCode"
+-build -cook -ubtargs="-UnoptimizedCode" %CookerPluginsArg%
 set BuildResult=%errorlevel%
 
 rem restore target file right after the build
@@ -26,7 +26,7 @@ if not "%BuildResult%"=="0" (
 
 rem run tests
 set TestRunner="%EditorPath%" "%ProjectPath%" -ExecCmds="Automation RunTests %TestNames%;Quit" ^
--log -abslog="%TestOutputLogPath%" -nosplash -ReportExportPath="%ReportOutputPath%"
+-log -abslog="%TestOutputLogPath%" -nosplash -ReportExportPath="%ReportOutputPath%" %DisablePluginsArg%
 
 rem run code coverage
 ::set ExportType=cobertura:%ReportOutputPath%\Coverage\CodeCoverageReport.xml

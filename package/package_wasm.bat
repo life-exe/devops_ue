@@ -62,7 +62,7 @@ call "%RunUATPath%" BuildCookRun ^
   -archivedirectory="%ArchivePath%\Wasm" ^
   -build -cook -stage -pak -iostore -package -archive %CookMapsArg% ^
   -unattended -utf8output ^
-  -AdditionalCookerOptions="-unattended -nopause -nosplash -nullrhi"
+  -AdditionalCookerOptions="-unattended -nopause -nosplash -nullrhi %DisablePluginsArg%"
 
 if %ERRORLEVEL% neq 0 (
     echo [ERROR] Packaging failed with exit code %ERRORLEVEL%!

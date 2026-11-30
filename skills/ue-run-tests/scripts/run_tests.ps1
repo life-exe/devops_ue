@@ -354,6 +354,13 @@ if (-not $SkipBuild) {
 
 $rhi = if ($WithRHI) { '' } else { '-nullrhi' }
 $common = "-unattended -nopause -nosplash -nosound -nop4 $rhi"
+# engine plugins with binaries of another engine build (Fab) stop the headless editor: run without them
+$commonPs = Join-Path $PSScriptRoot '..\..\ue-create-project\scripts\ue_common.ps1'
+if (Test-Path -LiteralPath $commonPs) {
+    . $commonPs
+    $stale = @(Get-HeadlessStalePlugins -EnginePath $EnginePath)
+    if ($stale) { $common += " -DisablePlugins=$(($stale | ForEach-Object Name) -join ',')"; Add-Warning (Get-StalePluginsNote $stale) }
+}
 
 if ($List) {
     Write-Step 'List tests'

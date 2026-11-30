@@ -8,4 +8,4 @@ call "%~dp0..\..\devops_data\config.bat"
 -platform="%Platform%" ^
 -serverconfig="%Configuration%" ^
 -archivedirectory="%ArchivePath%" ^
--build -cook -package -stage -archive -pak -allmaps -server -noclient
+-build -cook -package -stage -archive -pak -allmaps -server -noclient %CookerPluginsArg%

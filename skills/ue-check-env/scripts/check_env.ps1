@@ -67,6 +67,18 @@ if ($engine) {
     else {
         Add-Row 'UE Templates' 'missing' $(if ($tpCount) { "$tpCount templates, no TP_Blank/TP_BlankBP" } else { '' }) @('create') 'new project' 'Epic Games Launcher > Unreal Engine > Library > engine version > Options > Templates and Feature Packs > Apply'
     }
+
+    # engine plugins built for another engine build (Fab updated apart from the engine): headless editor runs exit with code 1
+    if (Get-Command Get-StaleEnginePlugins -ErrorAction SilentlyContinue) {
+        $stale = @(Get-StaleEnginePlugins -EnginePath $engine.Path -Full)
+        if (-not $stale) { Add-Row 'UE Engine plugins' 'ok' 'binaries match the engine build' @('create') 'cook, package, tests' '' }
+        else {
+            $list = ($stale | ForEach-Object { "$($_.Name) $($_.BuildId) != engine $($_.EngineBuildId)$(if (-not $_.EditorOnly) { ' (runtime!)' })" }) -join '; '
+            $fix = 'Epic Games Launcher > Library > engine > Verify (or update the engine). Until then the skills run the editor with -DisablePlugins=' + (($stale | ForEach-Object Name) -join ',')
+            if ($stale | Where-Object { -not $_.EditorOnly }) { $fix = 'Epic Games Launcher > Library > engine > Verify (or update the engine): a runtime plugin cannot be skipped' }
+            Add-Row 'UE Engine plugins' 'warn' $list @('create') 'cook, package, tests' $fix
+        }
+    }
 }
 
 # Visual Studio C++ toolset (C++ projects and their Wasm builds; Blueprint-only web builds use the prebuilt UnrealGame)

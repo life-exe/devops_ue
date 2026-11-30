@@ -243,6 +243,15 @@ $DevopsSource = (Resolve-Path -LiteralPath $DevopsSource).Path
 $SkillRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 Test-SkillCopy $DevopsSource
 
+# engine plugins with binaries of another engine build (Fab): headless editor runs (MainLevel, packaging) exit with code 1.
+# Editor-only ones are switched off for those runs (and in config.bat for the bat scripts); a runtime one needs the engine fixed.
+$staleAll = @(Get-StaleEnginePlugins -EnginePath $EnginePath)
+$staleEditor = @($staleAll | Where-Object { $_.EditorOnly })
+$disablePlugins = @($staleEditor | ForEach-Object Name)
+if ($staleEditor) { Add-Warning (Get-StalePluginsNote $staleEditor) }
+$staleRuntime = @($staleAll | Where-Object { -not $_.EditorOnly })
+if ($staleRuntime) { Add-Warning "Engine plugin(s) $(($staleRuntime | ForEach-Object Name) -join ', ') have binaries of another engine build and runtime modules: cooking/packaging will fail. Fix: Epic Games Launcher > Library > engine > Verify (or update it)." }
+
 $isEmpty = $Template -eq 'Empty'
 if ($isEmpty) { $TemplateName = if ($Type -eq 'Cpp') { 'TP_Blank' } else { 'TP_BlankBP' } } else { $TemplateName = $Template }
 $TemplateDir = Join-Path $EnginePath "Templates\$TemplateName"
@@ -504,6 +513,17 @@ $config = [regex]::Replace($config, '(?m)^set EnginePath=[^\r\n]*', ("set Engine
 $config = [regex]::Replace($config, '(?m)^set COPYRIGHT_LINE=[^\r\n]*', ("set COPYRIGHT_LINE=$CopyrightLine").Replace('$', '$$'))
 # older config.template: unquoted '<' is parsed as a redirection even when the condition is false
 $config = $config.Replace('set ProjectPureName=<ProjectName>', 'set "ProjectPureName=<ProjectName>"')
+if ($disablePlugins) {
+    # the bat scripts (package_game.bat, cook_*.bat, run_tests.bat, package_wasm.bat) pass these to the cooker / editor
+    $value = $disablePlugins -join ','
+    if ($config -match '(?m)^set DisablePlugins=') { $config = [regex]::Replace($config, '(?m)^set DisablePlugins=[^\r\n]*', "set DisablePlugins=$value") }
+    else {
+        # config.bat from an older template: the variable and the derived arguments at the end
+        $config = $config.TrimEnd() + "`r`n`r`nrem Engine plugins switched off in headless editor runs (binaries of another engine build); remove once the engine is fixed`r`n" +
+            "set DisablePlugins=$value`r`nset `"DisablePluginsArg=-DisablePlugins=%DisablePlugins%`"`r`nset CookerPluginsArg=-AdditionalCookerOptions=`"-DisablePlugins=%DisablePlugins%`"`r`n"
+    }
+    Write-Host "  config.bat: DisablePlugins=$value"
+}
 Write-Text $configBat $config
 
 # ---------------------------------------------------------------------------------------------
@@ -604,7 +624,7 @@ if ($isEmpty -and -not $SkipMainLevel) {
         $pyScript = Join-Path $PSScriptRoot 'create_main_level.py'
         $env:UE_NEW_LEVEL_PATH = '/Game/Maps/MainLevel'
         $editorArgs = "`"$UProjectPath`" -run=pythonscript -script=`"$pyScript`" -EnablePlugins=PythonScriptPlugin " +
-            '-unattended -nopause -nosplash -nullrhi -nosound -nop4'
+            '-unattended -nopause -nosplash -nullrhi -nosound -nop4' + $(if ($disablePlugins) { " -DisablePlugins=$($disablePlugins -join ',')" })
         Invoke-Exe $editorCmd $editorArgs | Out-Null
 
         if (-not (Test-Path -LiteralPath $mapFile)) {

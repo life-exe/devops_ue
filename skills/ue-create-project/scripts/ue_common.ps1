@@ -24,6 +24,68 @@ function Get-UnrealEngineInfo {
     }
 }
 
+# Engine plugins whose binaries are of another engine build (their UnrealEditor.modules BuildId differs from the engine's).
+# The editor skips their modules, and a headless run (-unattended: cook, packaging, tests, commandlets) exits with code 1:
+# "Plugin 'Fab' failed to load because module 'Fab' could not be found". Seen with Fab updated by the Launcher apart from
+# the engine (UE 5.9.0). Bridge is excluded: the engine loads it whatever its BuildId (ModuleManager::IsManifestFromCurrentBuild).
+# Quick (default, ~0.2 s): Engine\Plugins\<Name> and Engine\Plugins\Marketplace\<Name>, where separately updated plugins live.
+# -Full (~6 s): every plugin. Returns Name, BuildId, EngineBuildId, Dir, EditorOnly (all modules editor/uncooked-only:
+# disabling the plugin changes no game build).
+function Get-StaleEnginePlugins {
+    param([Parameter(Mandatory)][string]$EnginePath, [switch]$Full)
+    $engineManifest = Join-Path $EnginePath 'Engine\Binaries\Win64\UnrealEditor.modules'
+    if (-not (Test-Path -LiteralPath $engineManifest)) { return }
+    $getId = { param($f) ([regex]::Match([IO.File]::ReadAllText($f), '"BuildId"\s*:\s*"([^"]*)"')).Groups[1].Value }
+    $engineId = & $getId $engineManifest
+    $pluginsDir = Join-Path $EnginePath 'Engine\Plugins'
+    if (-not $engineId -or -not (Test-Path -LiteralPath $pluginsDir)) { return }
+    if ($Full) { $manifests = [IO.Directory]::EnumerateFiles($pluginsDir, 'UnrealEditor.modules', [IO.SearchOption]::AllDirectories) }
+    else {
+        $dirs = @(Get-ChildItem -LiteralPath $pluginsDir -Directory -ErrorAction SilentlyContinue)
+        $market = Join-Path $pluginsDir 'Marketplace'
+        if (Test-Path -LiteralPath $market) { $dirs += @(Get-ChildItem -LiteralPath $market -Directory -ErrorAction SilentlyContinue) }
+        $manifests = @($dirs | ForEach-Object { Join-Path $_.FullName 'Binaries\Win64\UnrealEditor.modules' } | Where-Object { Test-Path -LiteralPath $_ })
+    }
+    $editorTypes = 'Editor', 'EditorNoCommandlet', 'EditorAndProgram', 'UncookedOnly', 'DeveloperTool', 'Program'
+    foreach ($m in $manifests) {
+        if ($m -like '*\Engine\Plugins\Bridge\*') { continue }
+        $id = & $getId $m
+        if (-not $id -or $id -eq $engineId) { continue }
+        $dir = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $m))   # <plugin>\Binaries\Win64\UnrealEditor.modules
+        $uplugin = Get-ChildItem -LiteralPath $dir -Filter '*.uplugin' -File -ErrorAction SilentlyContinue | Select-Object -First 1
+        $editorOnly = $false
+        if ($uplugin) {
+            try {
+                $types = @((Get-Content -LiteralPath $uplugin.FullName -Raw | ConvertFrom-Json).Modules | ForEach-Object { $_.Type })
+                $editorOnly = $types.Count -gt 0 -and -not ($types | Where-Object { $_ -notin $editorTypes })
+            }
+            catch { }
+        }
+        [pscustomobject]@{
+            Name          = $(if ($uplugin) { $uplugin.BaseName } else { Split-Path -Leaf $dir })
+            BuildId       = $id
+            EngineBuildId = $engineId
+            Dir           = $dir
+            EditorOnly    = $editorOnly
+        }
+    }
+}
+
+# For a headless editor run (cook, packaging, tests, commandlets): the stale plugins to pass as -DisablePlugins=<names>
+# (quick check). Throws when one has runtime modules - disabling it would change the game build, the engine must be fixed.
+function Get-HeadlessStalePlugins {
+    param([Parameter(Mandatory)][string]$EnginePath)
+    $stale = @(Get-StaleEnginePlugins -EnginePath $EnginePath)
+    $runtime = @($stale | Where-Object { -not $_.EditorOnly })
+    if ($runtime) {
+        throw "Engine plugin(s) $(($runtime | ForEach-Object { "$($_.Name) (BuildId $($_.BuildId) != engine $($_.EngineBuildId))" }) -join ', ') have binaries of another engine build and runtime modules: the editor skips them and disabling them would change the game. Fix the engine: Epic Games Launcher > Library > engine > Verify (or update it)."
+    }
+    return $stale
+}
+function Get-StalePluginsNote($Stale) {
+    "Engine plugin(s) $(($Stale | ForEach-Object { "$($_.Name) (BuildId $($_.BuildId) != engine $($_.EngineBuildId))" }) -join ', ') have binaries of another engine build (headless editor runs exit with code 1): this run disables them (-DisablePlugins=$(($Stale | ForEach-Object Name) -join ',')). Fix: Epic Games Launcher > Library > engine > Verify (or update it)."
+}
+
 function Get-UnrealEngines {
     $found = New-Object System.Collections.ArrayList
 

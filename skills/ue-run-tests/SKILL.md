@@ -23,7 +23,8 @@ Talk to the user in their language. Needs a C++ module (`Source\<Name>`); the en
   `TestNames` from `config.bat`, else the project name. Ask if the user means a subset.
 * The script builds `<Name>Editor Win64 Development` (skip with `-SkipBuild`), runs `UnrealEditor-Cmd` with
   `-nullrhi` (`-WithRHI` for rendering/screenshot tests), timeout `-TimeoutMinutes` (60).
-  Builds take minutes: run in the background.
+  Builds take minutes: run in the background. Engine plugins with binaries of another engine build (Fab) are passed as
+  `-DisablePlugins=` with a warning (a runtime one stops the script); real fix: Launcher > Verify the engine.
 * Results: `Build\Tests\index.json` (+ `Tests.log`); the script prints totals and every failed test with its
   error messages and file:line. Exit code 1 when a test failed or nothing matched.
 * `-Coverage`: OpenCppCoverage (path from `config.bat` `OpenCPPCoveragePath`, default Program Files), sources

@@ -534,9 +534,17 @@ if ($Package -and -not $CheckOnly) {
         Write-Step "Packaging for Wasm ($Package) - $(if ($isCpp) { 'C++ link and cook take a while' } else { "Blueprint-only: the engine's UnrealGame + cook" })"
         $archive = Join-Path $ProjectRoot 'Build\Wasm'
         $runUat = Join-Path $EnginePath 'Engine\Build\BatchFiles\RunUAT.bat'
+        # engine plugins with binaries of another engine build (Fab) stop the headless cooker: cook without them
+        $cookerOptions = '-unattended -nopause -nosplash -nullrhi'
+        $commonPs = Join-Path $PSScriptRoot '..\..\ue-create-project\scripts\ue_common.ps1'
+        if (Test-Path -LiteralPath $commonPs) {
+            . $commonPs
+            $stale = @(Get-HeadlessStalePlugins -EnginePath $EnginePath)
+            if ($stale) { $cookerOptions += " -DisablePlugins=$(($stale | ForEach-Object Name) -join ',')"; Add-Warning (Get-StalePluginsNote $stale) }
+        }
         $uatArgs = "BuildCookRun -project=`"$UProjectPath`" -platform=Wasm -clientconfig=$Package " +
             "-build -cook -stage -pak -iostore -package -archive -archivedirectory=`"$archive`" -unattended -utf8output " +
-            '-AdditionalCookerOptions="-unattended -nopause -nosplash -nullrhi"'
+            "-AdditionalCookerOptions=`"$cookerOptions`""
         $code = Invoke-Bat $runUat $uatArgs
         # UAT puts the site (index.html) into the archive folder itself or into its Wasm subfolder depending on the engine version
         $stageDir = @("$archive\Wasm", $archive) | Where-Object { Test-Path -LiteralPath (Join-Path $_ 'index.html') } | Select-Object -First 1

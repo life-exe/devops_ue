@@ -30,6 +30,9 @@ date with the run start).
 * Missing `Source\<Name>Client.Target.cs` / `<Name>Server.Target.cs` are created from the game target (tell the user
   to commit them).
 * Linux without `LINUX_MULTIARCH_ROOT` stops with the toolchain hint.
+* Engine plugins with binaries of another engine build (Fab updated apart from the engine; the headless cook would exit
+  with "Plugin 'Fab' failed to load"): editor-only ones go to the cooker as `-DisablePlugins=` with a warning, a runtime
+  one stops the script. Real fix: Epic Games Launcher > Verify the engine.
 
 ## Web (Wasm)
 

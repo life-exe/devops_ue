@@ -105,6 +105,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "<skill dir>/scripts/create_
   -Template Empty|<TP_TemplateName> [-Variant <Combat|Shooter|...>] [-StripComments] -Copyright "<copyright>" [-CompanyName "<company>"] [-Package]
 ```
 
+* Engine plugins with binaries of another engine build (Fab updated by the Launcher apart from the engine) make every
+  headless editor run exit with code 1. The script warns, runs MainLevel creation with `-DisablePlugins=<names>` and writes
+  `set DisablePlugins=<names>` into the project's `devops_data\config.bat` (machine-local), so `package_game.bat` and the
+  other cook/package/test bat files skip them too. Do **not** add `"Fab": false` to the `.uproject` (it would be committed
+  and disable Fab for everyone). Real fix: Epic Games Launcher > Verify the engine; then clear `DisablePlugins`.
 * Pass `-DevopsSource "<path>\devops_ue"` if the script can't find devops_ue itself (it looks next to the
   skill, in `<project>\devops_ue` and in `devops_source.txt` written by `install_skills.bat`).
 * C++ build + first editor launch (shader compilation) take many minutes: run the command in the

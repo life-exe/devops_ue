@@ -14,6 +14,9 @@ Talk to the user in their language. The same BuildCookRun line as `devops_ue\coo
 the result is `ue-package`; uploading is `ue-web-deploy`.
 
 * Engine: `devops_data\config.bat` `EnginePath`, else the `.uproject` association; `-EnginePath` overrides.
+* Engine plugins with binaries of another engine build (Fab updated by the Launcher apart from the engine) stop the
+  headless cooker ("Plugin 'Fab' failed to load"): editor-only ones are passed as `-DisablePlugins=` to the cooker with a
+  warning; a runtime one stops the script. The real fix is Epic Games Launcher > Verify the engine - say so.
 * A C++ project is built first (`-build`; `-SkipBuild` when the binaries are current). Builds and cooks take minutes
   to hours: **run it in the background** and report when finished. Default timeout 180 min (`-TimeoutMinutes`).
 * `-Iterative` (`-iterate`): only re-cooks packages changed since the last cook - fast for repeated checks, but a clean

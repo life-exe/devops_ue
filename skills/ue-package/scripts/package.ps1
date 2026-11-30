@@ -194,8 +194,18 @@ if ($isWasm -and -not $Maps) {
     else { $mapArg = '-allmaps'; Write-Host '  maps   : all (-allmaps; no MapsToCook in DefaultGame.ini - list the game maps there to keep demo levels out)' }
 }
 $cleanArg = if ($Clean) { '-clean' } else { '' }
+# engine plugins with binaries of another engine build (Fab) stop the headless cooker: cook without them
+$cookerOptions = @()
+$common = Join-Path $PSScriptRoot '..\..\ue-create-project\scripts\ue_common.ps1'
+if (Test-Path -LiteralPath $common) {
+    . $common
+    $stale = @(Get-HeadlessStalePlugins -EnginePath $EnginePath)
+    if ($stale) { $cookerOptions += "-DisablePlugins=$(($stale | ForEach-Object Name) -join ',')"; Add-Warning (Get-StalePluginsNote $stale) }
+}
 # Wasm: IoStore containers (the loader streams .ucas/.utoc with Range requests) and a headless cooker
-$wasmArgs = if ($isWasm) { '-iostore -AdditionalCookerOptions="-unattended -nopause -nosplash -nullrhi"' } else { '' }
+$wasmArgs = ''
+if ($isWasm) { $wasmArgs = '-iostore'; $cookerOptions = @('-unattended -nopause -nosplash -nullrhi') + $cookerOptions }
+if ($cookerOptions) { $wasmArgs = "$wasmArgs -AdditionalCookerOptions=`"$($cookerOptions -join ' ')`"".Trim() }
 $uatArgs = "BuildCookRun -project=`"$UProjectPath`" -platform=$Platform $configs -build -cook -stage -package -pak $wasmArgs -archive " +
     "-archivedirectory=`"$OutDir`" $mapArg $cleanArg -unattended -utf8output -nop4"
 $runUat = Join-Path $EnginePath 'Engine\Build\BatchFiles\RunUAT.bat'

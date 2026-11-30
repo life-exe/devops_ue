@@ -7,4 +7,4 @@ call "%~dp0..\..\devops_data\config.bat"
 -project="%ProjectPath%" ^
 -platform="%Platform%" ^
 -clientconfig="%Configuration%" ^
--build -cook -skippackage
+-build -cook -skippackage %CookerPluginsArg%

@@ -30,6 +30,10 @@ set Platform=Win64
 :: Shipping, DebugGame
 set Configuration=Development
 set ArchivePath=%ProjectRoot%\Build
+:: Engine plugins to switch off in headless editor runs (cook, packaging, tests), comma separated. Example: Fab, when its
+:: binaries are of another engine build and the cook exits with "Plugin 'Fab' failed to load" (ue-check-env reports it,
+:: ue-create-project fills it in). Machine-local: config.bat is not committed. Remove it once the engine is fixed.
+set DisablePlugins=
 
 rem Other params
 set dirsToRemove=Intermediate DerivedDataCache Saved Binaries .vs Build Documentation
@@ -54,3 +58,9 @@ set ExcludedPathForTestReport=%SourceCodePath%\%ProjectPureName%\Tests
 set ExludedPathForTestReport=%ExcludedPathForTestReport%
 set UEAutomationContentPath=%EnginePath%\Engine\Content\Automation
 set OpenCPPCoveragePath=C:\Program Files\OpenCppCoverage\OpenCppCoverage.exe
+
+rem Derived from DisablePlugins (used by the cook / package / test bat files)
+set "DisablePluginsArg="
+set "CookerPluginsArg="
+if defined DisablePlugins set "DisablePluginsArg=-DisablePlugins=%DisablePlugins%"
+if defined DisablePlugins set CookerPluginsArg=-AdditionalCookerOptions="-DisablePlugins=%DisablePlugins%"
