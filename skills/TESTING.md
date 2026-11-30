@@ -80,7 +80,8 @@ devops_ue\skills\install_skills.bat global
 2. Ответы: Click, оба тира, хостинг itch/Vercel, упаковка Development; на вопрос про C++-модуль — «да».
 
 - [ ] в `Source\HotShellBP` появился модуль, редактор открывает проект
-- [ ] uproject: у `OnlineSubsystem*` запрет Wasm, `AllToolsets` и `AIAssistant` выключены
+- [ ] uproject: у `OnlineSubsystem*` нет запрета Wasm, записи `AllToolsets` нет, `AIAssistant` выключен
+- [ ] Blueprint-проект: в логе упаковки `content-only project: it runs this engine's prebuilt UnrealGame`, без компиляции кода
 - [ ] в `DefaultEngine.ini` есть секция `[/Script/WasmTargetPlatform.WasmTargetSettings]`
 - [ ] в сводке `VerifySdk ok`, `package ok`
 - [ ] `run_wasm.bat` открывает игру в Chrome: после клика по обложке игра запускается, персонаж ходит

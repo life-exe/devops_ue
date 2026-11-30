@@ -357,12 +357,15 @@ elseif (-not $CheckOnly) {
 Write-Step '.uproject plugin rules'
 if ($CheckOnly) {
     $names = @(); if ($uproject.PSObject.Properties['Plugins']) { $names = @($uproject.Plugins) }
+    # older setups denied the online subsystems on Wasm; UE 5.9 keeps them (IpNetDriver) - the real run removes the deny
     foreach ($p in 'OnlineSubsystemUtils', 'OnlineSubsystemNull') {
         $e = $names | Where-Object { $_.Name -eq $p } | Select-Object -First 1
-        if (-not $e -or -not ($e.PSObject.Properties['PlatformDenyList'] -and @($e.PlatformDenyList) -contains 'Wasm')) { Add-Warning "$p has no PlatformDenyList Wasm" }
+        if ($e -and $e.PSObject.Properties['PlatformDenyList'] -and @($e.PlatformDenyList) -contains 'Wasm') {
+            Add-Warning "$p is denied on Wasm (old setup): the web loses IpNetDriver and a Blueprint-only project builds code; the setup run removes it"
+        }
     }
-    $at = $names | Where-Object { $_.Name -eq 'AllToolsets' -and $_.Enabled } | Select-Object -First 1
-    if ($at) { Add-Warning 'AllToolsets is enabled: the Wasm cook fails (GameFeatureData rule)' }
+    $at = $names | Where-Object { $_.Name -eq 'AllToolsets' -and -not $_.Enabled } | Select-Object -First 1
+    if ($at -and -not $isCpp) { Add-Warning 'AllToolsets is disabled (old setup): the Blueprint-only project builds a temporary code target (~25 min) instead of the prebuilt UnrealGame; the setup run removes the entry' }
 }
 else {
     & $EnginePython -I (Join-Path $PSScriptRoot 'uproject_web_ready.py') $UProjectPath $(if ($KeepAIAssistant) { '--keep-ai-assistant' })
@@ -461,7 +464,7 @@ if ((Test-Path -LiteralPath $agents) -and -not $CheckOnly) {
             $tutorialLine +
             "* Settings: ``[$wasmSection]`` in ``Config/DefaultEngine.ini``.`r`n" +
             "* Package: ``package_wasm.bat [Development|Shipping]`` (output ``Build\Wasm``), run locally: ``run_wasm.bat`` (never open index.html from disk).`r`n" +
-            "* Requires emscripten $EmsdkVersion (``WASM_EMSDK_ROOT``); a Blueprint-only project needs no C++ module (it runs the engine's UnrealGame); keep ``AllToolsets`` off and online subsystems denied for Wasm.`r`n" +
+            "* Requires emscripten $EmsdkVersion (``WASM_EMSDK_ROOT``); a Blueprint-only project needs no C++ module (it runs the engine's UnrealGame); do not disable plugins the engine enables by default (``AllToolsets``, ``OnlineSubsystemUtils``/``OnlineSubsystemNull``): it makes a Blueprint-only project build code (~25 min).`r`n" +
             $webrunRule +
             $uploadRule
         Write-Text $agents $text
@@ -480,6 +483,14 @@ if ((Test-Path -LiteralPath $agents) -and -not $CheckOnly) {
             $text = [regex]::Replace($text, $oldCppRule, '$1; a Blueprint-only project needs no C++ module (it runs the engine''s UnrealGame);')
             Write-Text $agents $text
             Write-Host '  AGENTS.md: "and a C++ module" requirement removed (Blueprint-only projects run UnrealGame)'
+        }
+        # older setups wrote "keep AllToolsets off and online subsystems denied for Wasm" - both force a code build of a
+        # Blueprint-only project, and UE 5.9 keeps the online subsystems (IpNetDriver)
+        $oldPluginRule = 'keep `AllToolsets` off(?: and online subsystems denied for Wasm)?\.'
+        if ($text -match $oldPluginRule) {
+            $text = [regex]::Replace($text, $oldPluginRule, 'do not disable plugins the engine enables by default (`AllToolsets`, `OnlineSubsystemUtils`/`OnlineSubsystemNull`): it makes a Blueprint-only project build code (~25 min).')
+            Write-Text $agents $text
+            Write-Host '  AGENTS.md: old AllToolsets / online subsystems rule replaced'
         }
         $missing = @()
         if ($text -notmatch 'Upload builds only with the ue-web-deploy skill') { $missing += $uploadRule }

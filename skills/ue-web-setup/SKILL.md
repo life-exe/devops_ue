@@ -76,8 +76,15 @@ terminal. When resuming / before reporting a build as ready, check that the run 
 What it does:
 1. **emsdk**: validates `WASM_EMSDK_ROOT` / `EMSDK` / AutoSDK (`UE_SDKS_ROOT`); warns about a stale `EMSDK`; installs
    emsdk `install` + `activate` <version> when missing; sets `WASM_EMSDK_ROOT` for the user.
-2. **.uproject** (`uproject_web_ready.py`, engine Python): `OnlineSubsystemUtils`/`OnlineSubsystemNull` get
-   `PlatformDenyList: ["Wasm"]`, `AllToolsets` and `AIAssistant` disabled (toolsets break the Wasm cook).
+2. **.uproject** (`uproject_web_ready.py`, engine Python): `AIAssistant` disabled (editor-only modules, changes no game
+   build). Plugins the engine enables by default are **not** disabled: a Blueprint-only project that disables one
+   (`AllToolsets` pulls in `SceneCaptureToolset` with runtime code) gets a temporary code target that UBT compiles
+   (~25 min) instead of the prebuilt UnrealGame - the UAT log then says `treated as a code-based project ... because:
+   <Plugin> plugin is disabled`. Checked on UE 5.9: a fresh `TP_ThirdPersonBP` with `AllToolsets` on cooks for Wasm with
+   0 errors and packages in ~2 min. `OnlineSubsystemUtils`/`OnlineSubsystemNull` stay on (`IpNetDriver` joins servers
+   through the relay). The `"AllToolsets": false` entry and the `PlatformDenyList: ["Wasm"]` of the online subsystems
+   written by older versions of this skill are removed. If a cook ever fails with "Asset manager settings do not include
+   a rule for assets of type GameFeatureData", disable `AllToolsets` for that project and accept the code build.
 3. **Settings** in `Config/DefaultEngine.ini` `[/Script/WasmTargetPlatform.WasmTargetSettings]`: PageTitle, StartMode,
    MobileDevices, bTargetMobileDeferredTier, bInjectIsolationHeaders, any `-WebSetting`; GameDefaultMap -> MapsToCook.
    All keys: `Engine\Platforms\Wasm\Source\Developer\WasmTargetPlatform\Public\WasmTargetSettings.h`.

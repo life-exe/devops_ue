@@ -154,6 +154,8 @@ if ($Platform -eq 'Wasm') {
 $uatPlatform = $Platform   # Wasm / Linux / Win64 are UAT platform names as they are
 $uatArgs = "BuildCookRun -project=`"$UProjectPath`" -platform=$uatPlatform -clientconfig=$Configuration -nop4 -utf8output -unattended"
 if ($isCpp -and -not $SkipBuild) { $uatArgs += ' -build' }
+# Wasm (UE 5.9): BuildCookRun always runs the stage command after the cook (with -skipstage it then demands a staged page,
+# without it IoStore fails) - the cook result is judged by the cook command itself, see 'Results'
 $uatArgs += ' -cook -skippackage -skipstage'
 switch ($Target) {
     'Client' { $uatArgs += " -client -noserver" }
@@ -194,6 +196,11 @@ Write-Host "  $($cookErrors.Count) error line(s), $($cookWarnings.Count) cook wa
 $cookErrors | Select-Object -First 25 | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
 $cookWarnings | Select-Object -First 15 | ForEach-Object { Write-Host "  $_" -ForegroundColor Yellow }
 
+if ($code -ne 0 -and $Platform -eq 'Wasm' -and $cookErrors.Count -eq 0 -and
+    ($lines -match '^\*+ COOK COMMAND COMPLETED \*+') -and ($lines -match '^\*+ STAGE COMMAND STARTED \*+')) {
+    Write-Host "  Wasm: the cook completed; UAT then failed in its stage step (exit code $code), which a cook-only run does not need - cook OK." -ForegroundColor Yellow
+    $code = 0
+}
 if ($code -ne 0) {
     Write-FinalStep "Cook FAILED (exit code $code)"
     Write-Timing 'total (FAILED)'

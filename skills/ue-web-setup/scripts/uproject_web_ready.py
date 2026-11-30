@@ -6,8 +6,11 @@
 import argparse
 import json
 
-# online subsystems don't run in a browser (engine web-deploy skill, --web-ready)
-WEB_DENY_PLUGINS = ["OnlineSubsystemUtils", "OnlineSubsystemNull"]
+# Older versions of this script denied these on Wasm. UE 5.9 docs (GettingStarted.md, Networking.md): keep them -
+# OnlineSubsystemUtils holds IpNetDriver (joining a server through the relay), and disabling a plugin the engine enables
+# by default makes a Blueprint-only project build a temporary code target instead of the prebuilt UnrealGame.
+# The script removes the Wasm entry it added before.
+FORMER_WEB_DENY_PLUGINS = ["OnlineSubsystemUtils", "OnlineSubsystemNull"]
 
 
 def main():
@@ -30,14 +33,29 @@ def main():
             plugins.append(found)
         return found
 
-    for name in WEB_DENY_PLUGINS:
-        deny = entry(name).setdefault("PlatformDenyList", [])
-        if "Wasm" not in deny:
-            deny.append("Wasm")
-            changes.append(f"{name}: PlatformDenyList += Wasm")
+    for name in FORMER_WEB_DENY_PLUGINS:
+        found = next((p for p in plugins if p.get("Name") == name), None)
+        if found is None or "Wasm" not in found.get("PlatformDenyList", []):
+            continue
+        found["PlatformDenyList"].remove("Wasm")
+        if not found["PlatformDenyList"]:
+            del found["PlatformDenyList"]
+        # the entry was only there for the deny list: drop it, the plugin is on by default
+        if set(found) == {"Name", "Enabled"} and found["Enabled"]:
+            plugins.remove(found)
+        changes.append(f"{name}: Wasm removed from PlatformDenyList (keep it on the web)")
 
-    # AllToolsets turns on game feature plugins -> Wasm cook fails (GameFeatureData rule missing)
-    disabled = ["AllToolsets"] + ([] if args.keep_ai_assistant else ["AIAssistant"])
+    # Older versions also disabled AllToolsets (docs: its game feature toolsets broke the Wasm cook). In UE 5.9 it is on by
+    # default and pulls in SceneCaptureToolset (runtime code): disabling it makes a Blueprint-only project build a temporary
+    # code target (~25 min) instead of the prebuilt UnrealGame, and a fresh template cooks for Wasm with it on
+    # (checked: TP_ThirdPersonBP, 0 cook errors, prebuilt UnrealGame). Remove the entry this script wrote before.
+    found = next((p for p in plugins if p.get("Name") == "AllToolsets"), None)
+    if found is not None and set(found) == {"Name", "Enabled"} and not found["Enabled"]:
+        plugins.remove(found)
+        changes.append("AllToolsets: entry removed (on by default; disabling it forces a code build)")
+
+    # AIAssistant has editor-only modules: disabling it changes no game target
+    disabled = [] if args.keep_ai_assistant else ["AIAssistant"]
     for name in disabled:
         e = entry(name)
         if e.get("Enabled", True):
