@@ -151,6 +151,15 @@ if ($isWasm) {
         else { throw 'WASM_EMSDK_ROOT is not set and C:\emsdk does not exist: set the project up for the web first (ue-web-setup installs emsdk).' }
     }
     Write-Host "  emsdk  : $env:WASM_EMSDK_ROOT"
+    # Blueprint-only: no C++ module needed - UAT stages the engine's UnrealGame; an installed engine only has the prebuilt
+    # configurations (UE 5.9: Development, DebugGame, Shipping), a source engine builds UnrealGame with -build
+    if (-not $isCpp) {
+        $receipt = if ($Configuration -eq 'Development') { 'UnrealGame.target' } else { "UnrealGame-Wasm-$Configuration.target" }
+        if ($installedEngine -and -not (Test-Path -LiteralPath (Join-Path $EnginePath "Engine\Binaries\Wasm\$receipt"))) {
+            throw "Blueprint-only project: this installed engine has no prebuilt UnrealGame for Wasm $Configuration (Engine\Binaries\Wasm\$receipt). Use Development or Shipping, or a source-built engine."
+        }
+        Write-Host "  Blueprint-only: runs the engine's UnrealGame (no C++ module needed)"
+    }
 }
 
 # client / server target rules from the game target (devops_ue\targets does the same with a template)

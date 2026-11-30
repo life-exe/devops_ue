@@ -1,6 +1,6 @@
 ---
 name: ue-web-setup
-description: Set up an Unreal Engine 5.9+ project for the web (Wasm - WebAssembly + WebGPU) - installs/validates emscripten (emsdk) and sets WASM_EMSDK_ROOT, fixes .uproject plugins for Wasm, writes Wasm project settings (page title, start mode, renderer tiers, mobile policy, isolation headers), adds a C++ module to Blueprint-only projects, adds devops_ue web scripts and the engine web skills, verifies the SDK and optionally builds/packages for the browser. Use when asked to prepare, configure or set up a project for web / browser / Wasm / WebGPU.
+description: Set up an Unreal Engine 5.9+ project for the web (Wasm - WebAssembly + WebGPU) - installs/validates emscripten (emsdk) and sets WASM_EMSDK_ROOT, fixes .uproject plugins for Wasm, writes Wasm project settings (page title, start mode, renderer tiers, mobile policy, isolation headers), adds devops_ue web scripts and the engine web skills, verifies the SDK and optionally builds/packages for the browser; Blueprint-only projects need no C++ module (they run the engine's UnrealGame). Use when asked to prepare, configure or set up a project for web / browser / Wasm / WebGPU.
 ---
 
 # Web (Wasm) setup for an Unreal project
@@ -29,7 +29,7 @@ web_setup.ps1 -ProjectPath "<project dir or .uproject>" -CheckOnly -SkipVerify
 
 It resolves the engine (`-EnginePath`, else `devops_data\config.bat`, else `.uproject` EngineAssociation), and reports:
 engine >= 5.9 with `Engine\Platforms\Wasm`, emscripten version (exactly the one from `Wasm_SDK.json`, 6.0.10 for 5.9),
-C++ vs Blueprint-only, plugin rules, GameDefaultMap, and whether Playwright is installed in the engine Python
+C++ vs Blueprint-only (for Blueprint-only: the engine's prebuilt UnrealGame configurations), plugin rules, GameDefaultMap, and whether Playwright is installed in the engine Python
 (`playwright ok|missing` in the summary; needed only for the engine's browser load test `webrun.py`).
 
 ## 2. Ask (AskUserQuestion, one call)
@@ -44,9 +44,11 @@ C++ vs Blueprint-only, plugin rules, GameDefaultMap, and whether Playwright is i
    package Shipping (`-Package Shipping`, for public builds).
 
 Ask separately (plain message) only when relevant:
-* **Blueprint-only project** - Wasm in 5.9 needs a C++ module. Ask for permission, then pass `-AddCppModule`
-  (adds `Source/<Name>` from the engine's blank C++ template + `A<Name>GameMode`, registers the module, builds the editor;
-  the project's current default game mode is not changed).
+* **Blueprint-only project** - needs **no** C++ module: it runs the engine's UnrealGame on the web (engine
+  `GettingStarted.md`). An installed engine has it prebuilt (`Engine\Binaries\Wasm\UnrealGame.target` = Development,
+  `UnrealGame-Wasm-Shipping.target`, `-DebugGame`; UE 5.9 has no prebuilt Test), a source engine builds it. The check
+  reports the prebuilt configurations; do not offer a C++ module for the web. `-AddCppModule` (adds `Source/<Name>` from
+  the engine's blank C++ template + `A<Name>GameMode`, builds the editor) only when the user wants C++ code anyway.
 * **emscripten missing** - installing clones emsdk to `C:\emsdk` (or `-EmsdkDir`) and downloads ~1 GB; confirm first.
 * Page title if it should differ from the project name; mobile devices policy (`-MobileDevices Warn|Block|Allow`).
 * `AIAssistant` is disabled for the web by default; pass `-KeepAIAssistant` if the user wants to keep it.
@@ -63,7 +65,8 @@ web_setup.ps1 -ProjectPath "<project>" -StartMode Click [-ForwardOnly] [-InjectI
   [-InstallPlaywright] [-BuildEditor] [-Package Development|Shipping]
 ```
 
-Builds and packaging take many minutes (first Wasm link is slow: ~25 min): run in the background and wait for the
+Builds and packaging take many minutes (first Wasm link of a C++ project is slow: ~25 min; a Blueprint-only project
+links nothing and only cooks): run in the background and wait for the
 notification. **A background command dies with the Claude Code session** (its output then ends with `[killed]`):
 for a long `-Package` either keep the session open, or let the user run `package_wasm.bat Shipping` in their own
 terminal. When resuming / before reporting a build as ready, check that the run finished (the output has the

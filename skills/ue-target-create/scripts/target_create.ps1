@@ -66,7 +66,7 @@ if (-not $uprojectFile) { throw "No .uproject in $ProjectRoot" }
 $ProjectName = $uprojectFile.BaseName
 $sourceDir = Join-Path $ProjectRoot 'Source'
 if (-not (Test-Path -LiteralPath (Join-Path $sourceDir $ProjectName))) {
-    throw "$ProjectName is a Blueprint-only project: target rules need a C++ game module (Source\$ProjectName). Add one first (ue-web-setup adds a module for web projects, or create a C++ class in the editor)."
+    throw "$ProjectName is a Blueprint-only project: target rules need a C++ game module (Source\$ProjectName). Add one first (create a C++ class in the editor, or ue-web-setup -AddCppModule)."
 }
 Write-Host "  $($uprojectFile.FullName)"
 

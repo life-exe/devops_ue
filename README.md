@@ -162,7 +162,7 @@ Follow these steps to set up, build, and run a web project from scratch:
 
 ### 1. Prerequisites
 * **Unreal Engine 5.9+** (with Wasm platform libraries included).
-* **C++ Project**: Pure Blueprint-only projects are not supported for Wasm in Preview. If your project is Blueprint-only, add at least one C++ class via **Tools > New C++ Class** in the editor.
+* **C++ or Blueprint-only project**: a Blueprint-only project needs no C++ class - it runs the engine's prebuilt UnrealGame for the web (Launcher engine: Development, DebugGame and Shipping; a source engine builds it).
 * **[Emscripten SDK 6.0.10](https://github.com/emscripten-core/emsdk)**: Strictly required by the engine. Run:
   ```bat
   devops_data\setup_emsdk.bat

@@ -69,7 +69,7 @@ if ($engine) {
     }
 }
 
-# Visual Studio C++ toolset (C++ projects, Wasm needs a C++ module)
+# Visual Studio C++ toolset (C++ projects and their Wasm builds; Blueprint-only web builds use the prebuilt UnrealGame)
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
 $vs = ''
 if (Test-Path -LiteralPath $vswhere) {

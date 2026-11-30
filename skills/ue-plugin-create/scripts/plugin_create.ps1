@@ -81,7 +81,7 @@ $isCpp = Test-Path -LiteralPath (Join-Path $ProjectRoot "Source\$ProjectName")
 Write-Host "  $($uprojectFile.FullName) ($(if ($isCpp) { 'C++' } else { 'Blueprint' }))"
 if ($Name -notmatch '^[A-Za-z][A-Za-z0-9_]*$') { throw "Invalid plugin name '$Name': letters, digits, underscore; must start with a letter" }
 if ($Name -eq $ProjectName) { throw "Plugin name '$Name' equals the project name: module names must be unique" }
-if (-not $isCpp) { Add-Warning 'Blueprint-only project: it becomes a C++ project once a source plugin is compiled (needs Visual Studio C++); use ue-web-setup / add a C++ module if the project is meant for the web' }
+if (-not $isCpp) { Add-Warning 'Blueprint-only project: it becomes a C++ project once a source plugin is compiled (needs Visual Studio C++); for the web an installed engine then builds a project target against its precompiled Wasm modules' }
 
 $pluginDir = Join-Path $ProjectRoot "Plugins\$Name"
 if (Test-Path -LiteralPath $pluginDir) { throw "Already exists: $pluginDir" }

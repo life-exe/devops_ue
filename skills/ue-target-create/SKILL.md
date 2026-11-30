@@ -18,8 +18,8 @@ Talk to the user in their language. Default `-Type` is `ClientServer`. Ask which
   `devops_ue\targets\GameModule.Target.cs.template`.
 * Existing files are kept (listed as "exists, kept"); `-Force` overwrites them, so run `-WhatIf` first and tell the
   user what would be replaced.
-* Blueprint-only projects have no game module: the script stops. Add a C++ module first (`ue-web-setup` does it for
-  web projects).
+* Blueprint-only projects have no game module: the script stops. Add a C++ module first (a C++ class in the editor, or
+  `ue-web-setup -AddCppModule`). The web does not need one: Blueprint-only projects package for Wasm as they are.
 * Client/Server targets compile only with an engine **built from source**; with an installed (Launcher) engine the
   files are created and the script warns.
 

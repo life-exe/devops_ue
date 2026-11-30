@@ -1,7 +1,8 @@
 # Copyright LifeEXE. All Rights Reserved.
 # Sets up an Unreal Engine 5.9+ project for the web (Wasm: WebAssembly + WebGPU):
-# emscripten SDK, .uproject plugin rules, Wasm project settings, C++ module for Blueprint-only projects,
-# devops_ue web scripts, engine web skills, SDK verification, optional editor build and packaging.
+# emscripten SDK, .uproject plugin rules, Wasm project settings, devops_ue web scripts, engine web skills,
+# SDK verification, optional editor build and packaging. Blueprint-only projects need no C++ module: they run the
+# engine's UnrealGame (prebuilt in an installed engine); -AddCppModule adds one only when the user wants C++ code.
 #
 #   web_setup.ps1 -ProjectPath C:\Projects\MyGame -StartMode Click
 #   web_setup.ps1 -ProjectPath C:\Projects\MyGame -CheckOnly
@@ -19,7 +20,7 @@ param(
     [switch]$InjectIsolationHeaders,
     [string[]]$WebSetting = @(),
     [switch]$KeepAIAssistant,
-    # Blueprint-only projects: add a C++ module (required by Wasm in UE 5.9 Preview)
+    # Blueprint-only projects: add a C++ module - optional, the web does not need it (only when the user wants C++ code)
     [switch]$AddCppModule,
     [switch]$SkipEngineSkills,
     [switch]$SkipVerify,
@@ -298,10 +299,28 @@ elseif (-not $InstallPlaywright) { Add-Warning 'Playwright is not installed in t
 # ---------------------------------------------------------------------------------------------
 Write-Step 'Blueprint-only check'
 
+# A Blueprint-only project runs the engine's UnrealGame on the web (GettingStarted.md): an installed engine needs its prebuilt
+# one (Engine\Binaries\Wasm\UnrealGame.target = Development, UnrealGame-Wasm-<Config>.target), a source engine builds it.
+$installedEngine = Test-Path -LiteralPath (Join-Path $EnginePath 'Engine\Build\InstalledBuild.txt')
+function Get-UnrealGameReceipt([string]$Config) { if ($Config -eq 'Development') { 'UnrealGame.target' } else { "UnrealGame-Wasm-$Config.target" } }
+$prebuiltConfigs = @(foreach ($c in 'Development', 'DebugGame', 'Shipping', 'Test') {
+        if (Test-Path -LiteralPath (Join-Path $EnginePath "Engine\Binaries\Wasm\$(Get-UnrealGameReceipt $c)")) { $c }
+    })
 if ($isCpp) { Write-Host '  C++ project (ok)'; $Status['cpp'] = 'ok' }
 elseif (-not $AddCppModule) {
-    $Status['cpp'] = 'Blueprint-only: Wasm packaging is blocked'
-    Add-Warning 'Blueprint-only project: UE 5.9 Wasm needs a C++ module. Re-run with -AddCppModule (or Tools > New C++ Class in the editor).'
+    if (-not $installedEngine) {
+        Write-Host '  Blueprint-only: the source engine builds UnrealGame for Wasm (-build), no C++ module needed'
+        $Status['cpp'] = 'Blueprint-only (ok: UnrealGame built by the engine)'
+    }
+    elseif ($prebuiltConfigs) {
+        Write-Host "  Blueprint-only: runs the engine's prebuilt UnrealGame ($($prebuiltConfigs -join ', ')), no C++ module needed"
+        $Status['cpp'] = "Blueprint-only (ok: prebuilt UnrealGame $($prebuiltConfigs -join '/'))"
+        if ($Package -and $Package -notin $prebuiltConfigs) { Add-Warning "This engine has no prebuilt UnrealGame for Wasm ${Package}: package Development or Shipping instead (or use a source-built engine)." }
+    }
+    else {
+        $Status['cpp'] = 'Blueprint-only: no prebuilt UnrealGame for Wasm'
+        Add-Warning "Blueprint-only project, but the engine has no prebuilt UnrealGame for Wasm ($EnginePath\Engine\Binaries\Wasm\UnrealGame*.target): reinstall the engine with the web (Wasm) libraries, use a source build, or add a C++ module (-AddCppModule)."
+    }
 }
 elseif (-not $CheckOnly) {
     $copyright = Get-IniValue (Join-Path $ProjectRoot 'Config\DefaultGame.ini') 'CopyrightNotice'
@@ -442,7 +461,7 @@ if ((Test-Path -LiteralPath $agents) -and -not $CheckOnly) {
             $tutorialLine +
             "* Settings: ``[$wasmSection]`` in ``Config/DefaultEngine.ini``.`r`n" +
             "* Package: ``package_wasm.bat [Development|Shipping]`` (output ``Build\Wasm``), run locally: ``run_wasm.bat`` (never open index.html from disk).`r`n" +
-            "* Requires emscripten $EmsdkVersion (``WASM_EMSDK_ROOT``) and a C++ module; keep ``AllToolsets`` off and online subsystems denied for Wasm.`r`n" +
+            "* Requires emscripten $EmsdkVersion (``WASM_EMSDK_ROOT``); a Blueprint-only project needs no C++ module (it runs the engine's UnrealGame); keep ``AllToolsets`` off and online subsystems denied for Wasm.`r`n" +
             $webrunRule +
             $uploadRule
         Write-Text $agents $text
@@ -454,6 +473,13 @@ if ((Test-Path -LiteralPath $agents) -and -not $CheckOnly) {
             $text = [regex]::Replace($text, $oldUploadRule, $uploadRule.Replace('$', '$$'))
             Write-Text $agents $text
             Write-Host '  AGENTS.md: "Never upload builds" replaced by the ue-web-deploy rule'
+        }
+        # older setups wrote "Requires emscripten ... and a C++ module" - wrong: Blueprint-only projects run the engine's UnrealGame
+        $oldCppRule = '(`WASM_EMSDK_ROOT`\)) and a C\+\+ module;'
+        if ($text -match $oldCppRule) {
+            $text = [regex]::Replace($text, $oldCppRule, '$1; a Blueprint-only project needs no C++ module (it runs the engine''s UnrealGame);')
+            Write-Text $agents $text
+            Write-Host '  AGENTS.md: "and a C++ module" requirement removed (Blueprint-only projects run UnrealGame)'
         }
         $missing = @()
         if ($text -notmatch 'Upload builds only with the ue-web-deploy skill') { $missing += $uploadRule }
@@ -491,10 +517,10 @@ if ($BuildEditor -and $isCpp -and -not $CheckOnly) {
 
 # ---------------------------------------------------------------------------------------------
 if ($Package -and -not $CheckOnly) {
-    if (-not $isCpp) { Add-Warning 'Packaging skipped: Blueprint-only project' }
-    elseif (-not $emsdkOk) { Add-Warning 'Packaging skipped: emscripten SDK is missing' }
+    if (-not $emsdkOk) { Add-Warning 'Packaging skipped: emscripten SDK is missing' }
+    elseif (-not $isCpp -and $installedEngine -and $Package -notin $prebuiltConfigs) { Add-Warning "Packaging skipped: Blueprint-only project and no prebuilt UnrealGame for Wasm $Package in this engine" }
     else {
-        Write-Step "Packaging for Wasm ($Package) - C++ link and cook take a while"
+        Write-Step "Packaging for Wasm ($Package) - $(if ($isCpp) { 'C++ link and cook take a while' } else { "Blueprint-only: the engine's UnrealGame + cook" })"
         $archive = Join-Path $ProjectRoot 'Build\Wasm'
         $runUat = Join-Path $EnginePath 'Engine\Build\BatchFiles\RunUAT.bat'
         $uatArgs = "BuildCookRun -project=`"$UProjectPath`" -platform=Wasm -clientconfig=$Package " +
