@@ -253,6 +253,8 @@ if (-not $DevopsSource -or -not (Test-Path -LiteralPath (Join-Path $DevopsSource
 $DevopsSource = (Resolve-Path -LiteralPath $DevopsSource).Path
 $SkillRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 Test-SkillCopy $DevopsSource
+# devops skills source (used by the OpenCode command sync below, before .claude\skills is copied)
+$skillsSrc = Join-Path $DevopsSource 'skills'
 
 # engine plugins with binaries of another engine build (Fab): headless editor runs (MainLevel, packaging) exit with code 1.
 # Editor-only ones are switched off for those runs (and in config.bat for the bat scripts); a runtime one needs the engine fixed.
@@ -586,7 +588,6 @@ Write-Text $gitignore $gitignoreText
 Write-Text (Join-Path $ProjectRoot 'README.md') "# $ProjectName`r`n"
 
 # devops skills -> .claude/skills
-$skillsSrc = Join-Path $DevopsSource 'skills'
 # .claude\skills always; .agents\skills (Codex / OpenCode / Antigravity) too when the folder is already there
 # (install_skills.bat project codex|opencode|antigravity|all was run in this folder)
 $skillsDsts = @('.claude\skills')
