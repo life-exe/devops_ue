@@ -41,7 +41,7 @@ Ask in this order. Use `AskUserQuestion` for choices; free text (project name) i
    Offer the current folder and its parent. The target folder must not exist, be empty, or contain only
    `.git`, `.gitmodules`, `devops_ue`, `.claude`.
 3. **Project type** - `C++` or `Blueprint`.
-   * **Class prefix** (C++ only) - ask whether project classes get a short prefix derived from the name, as in Unreal
+   * **Class prefix** (**C++ only - skip completely for Blueprint projects; ask only in a follow-up after the user chooses `C++`, never in the same call as Project type**) - ask whether project classes get a short prefix derived from the name, as in Unreal
      projects (`ShootThemUp` -> `ASTUBaseCharacter`). Options: two prefixes **you derive from the actual name**
      (recommended first) + "No prefix (class names use the project name)". Derive from the words: CamelCase / `_`
      words -> initials (`ShootThemUp` -> `STU`, `My_Racing_Game` -> `MRG`); one word -> split it into meaningful parts
@@ -100,9 +100,11 @@ Ask in this order. Use `AskUserQuestion` for choices; free text (project name) i
 8. **devops_ue** - default: added as a git submodule (`git submodule add <origin url of this devops_ue>`).
    Only ask if the user mentioned they are offline / want a plain copy -> `-DevopsMode Copy`.
 
-Batch questions 3-7 into one or two `AskUserQuestion` calls where possible, but every one of them must be
-asked - none is skipped because of the project type. Before running, show a short summary of all answers
-(name, folder, type, class prefix, company, **copyright**, engine, start map / template / variant, packaging) and get a confirmation.
+Batch independent questions from 3-7 into `AskUserQuestion` calls (up to 4 per call) where possible, but
+**never ask C++-only sub-questions (`Class prefix`, `Template comments`) before the user chooses `C++`, and skip
+them completely for Blueprint projects**. Every top-level question 3-7 (including **Copyright**) must be asked for
+both C++ and Blueprint projects. Before running, show a short summary of all answers (name, folder, type, class prefix
+for C++, company, **copyright**, engine, start map / template / variant, packaging) and get a confirmation.
 
 `AskUserQuestion` limits: 1-4 questions per call, 2-4 options per question, header up to 12 characters.
 Never add an option whose meaning is "type it yourself" - that is what the built-in "Other" is for.
