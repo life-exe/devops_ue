@@ -96,13 +96,15 @@ function Get-SkillHeaderComment([string]$File) {
 
 function Get-InstalledAt([string]$Skill) {
     $locs = @(
-        @{ Name = 'user claude'; Dir = Join-Path $env:USERPROFILE '.claude\skills' },
-        @{ Name = 'user agents (codex/opencode)'; Dir = Join-Path $env:USERPROFILE '.agents\skills' },
-        @{ Name = 'user antigravity'; Dir = Join-Path $env:USERPROFILE '.gemini\antigravity\skills' },
-        @{ Name = 'project claude'; Dir = Join-Path $ProjectDir '.claude\skills' },
-        @{ Name = 'project agents'; Dir = Join-Path $ProjectDir '.agents\skills' }
+        @{ Name = 'user claude'; Dir = Join-Path $env:USERPROFILE '.claude\skills'; File = '' },
+        @{ Name = 'user agents (codex/opencode)'; Dir = Join-Path $env:USERPROFILE '.agents\skills'; File = '' },
+        @{ Name = 'user antigravity'; Dir = Join-Path $env:USERPROFILE '.gemini\antigravity\skills'; File = '' },
+        @{ Name = 'user opencode cmds'; Dir = Join-Path $env:USERPROFILE '.config\opencode\commands'; File = "$Skill.md" },
+        @{ Name = 'project claude'; Dir = Join-Path $ProjectDir '.claude\skills'; File = '' },
+        @{ Name = 'project agents'; Dir = Join-Path $ProjectDir '.agents\skills'; File = '' },
+        @{ Name = 'project opencode cmds'; Dir = Join-Path $ProjectDir '.opencode\commands'; File = "$Skill.md" }
     )
-    @($locs | Where-Object { Test-Path -LiteralPath (Join-Path $_.Dir $Skill) } | ForEach-Object { $_.Name })
+    @($locs | Where-Object { Test-Path -LiteralPath (Join-Path $_.Dir $(if ($_.File) { $_.File } else { $Skill })) } | ForEach-Object { $_.Name })
 }
 
 $skills = foreach ($d in Get-ChildItem -LiteralPath $SkillsDir -Directory | Sort-Object Name) {

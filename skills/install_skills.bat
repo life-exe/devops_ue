@@ -6,7 +6,8 @@
 ::
 :: Folders (project = <project>\..., global = %USERPROFILE%\...):
 ::   claude                 .claude\skills
-::   codex, opencode        .agents\skills   (the shared "agents" folder; OpenCode also reads .claude\skills)
+::   codex                  .agents\skills   (invoked with $<skill> and /skills)
+::   opencode               .agents\skills + .opencode\commands (global: %USERPROFILE%\.config\opencode\commands)
 ::   antigravity            .agents\skills   (+ global: .gemini\antigravity\skills)
 ::   all                    all of the above
 :: project: the folder that holds devops_ue, only this project, can be committed.
@@ -42,22 +43,23 @@ if not "%Interactive%"=="1" (
     goto :agent_ok
 )
 echo For which agent?
-echo   [C] Claude Code         (.claude\skills)
-echo   [X] Codex / OpenCode / Antigravity  (.agents\skills)
+echo   [C] Claude Code                         (.claude\skills)
+echo   [X] Codex / OpenCode / Antigravity      (.agents\skills + OpenCode commands)
 echo   [A] All
 choice /c CXA /n /m "Choose C, X or A: "
-if errorlevel 3 (set "Agent=all") else if errorlevel 2 (set "Agent=codex") else (set "Agent=claude")
+if errorlevel 3 (set "Agent=all") else if errorlevel 2 (set "Agent=opencode") else (set "Agent=claude")
 
 :agent_ok
 set "DoClaude=0"
 set "DoAgents=0"
 set "DoGemini=0"
+set "DoOpenCode=0"
 if /i "%Agent%"=="claude"      set "DoClaude=1"
 if /i "%Agent%"=="codex"       set "DoAgents=1"
-if /i "%Agent%"=="opencode"    set "DoAgents=1"
+if /i "%Agent%"=="opencode"    set "DoAgents=1" & set "DoOpenCode=1"
 if /i "%Agent%"=="antigravity" set "DoAgents=1" & set "DoGemini=1"
-if /i "%Agent%"=="all"         set "DoClaude=1" & set "DoAgents=1" & set "DoGemini=1"
-if "%DoClaude%%DoAgents%%DoGemini%"=="000" (
+if /i "%Agent%"=="all"         set "DoClaude=1" & set "DoAgents=1" & set "DoGemini=1" & set "DoOpenCode=1"
+if "%DoClaude%%DoAgents%%DoGemini%%DoOpenCode%"=="0000" (
     echo Unknown agent "%Agent%": use claude, codex, opencode, antigravity or all
     exit /b 1
 )
@@ -65,21 +67,27 @@ if "%DoClaude%%DoAgents%%DoGemini%"=="000" (
 if /i "%Mode%"=="global" (
     set "Base=%USERPROFILE%"
     set "WriteSource=1"
+    set "OpenCodeCmds=%USERPROFILE%\.config\opencode\commands"
+    set "OpenCodePrefix=~/.agents/skills"
 ) else (
     set "Base=%ProjectRoot%"
     rem project skills find devops_ue next to .claude / .agents by themselves - no absolute path, the folder stays portable
     set "WriteSource=0"
     set "DoGemini=0"
+    set "OpenCodeCmds=%ProjectRoot%\.opencode\commands"
+    set "OpenCodePrefix=.agents/skills"
 )
 
 if "%DoClaude%"=="1" call :install_to "%Base%\.claude\skills"
 if "%DoAgents%"=="1" call :install_to "%Base%\.agents\skills"
 if "%DoGemini%"=="1" call :install_to "%USERPROFILE%\.gemini\antigravity\skills"
+if "%DoOpenCode%"=="1" powershell -NoProfile -ExecutionPolicy Bypass -File "%DevopsRoot%\skills\sync_opencode_commands.ps1" -SkillsSrc "%DevopsRoot%\skills" -CommandsDir "%OpenCodeCmds%" -SkillPathPrefix "%OpenCodePrefix%"
 
 rem verify: every installed copy (user and project) must match devops_ue\skills
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0check_skills.ps1" -ProjectDir "%ProjectRoot%"
 
 echo Restart your agent (Claude Code / Codex / OpenCode / Antigravity) to pick the skills up.
+echo Usage: /ue-help in Claude Code, Antigravity, OpenCode; $ue-help (or /skills) in Codex.
 if "%Interactive%"=="1" pause
 exit /b 0
 

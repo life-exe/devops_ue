@@ -1,6 +1,6 @@
 # Copyright LifeEXE. All Rights Reserved.
 # Compares installed skills (Claude Code .claude\skills, Codex/OpenCode/Antigravity .agents\skills, Antigravity
-# ~\.gemini\antigravity\skills) with devops_ue\skills (SHA256 of every file, devops_source.txt ignored).
+# ~\.gemini\antigravity\skills, OpenCode .opencode\commands and ~\.config\opencode\commands) with devops_ue\skills.
 #   check_skills.ps1                       # user copies + copies of the project that holds this devops_ue
 #   check_skills.ps1 -ProjectDir C:\Game   # another project
 # Exit code 1 when an installed copy differs (stale), 0 otherwise.
@@ -36,6 +36,29 @@ $locations = @(
     @{ Name = 'project agents'; Dir = Join-Path $ProjectDir '.agents\skills' }
 )
 
+$opencodeLocations = @(
+    @{ Name = 'user opencode'; Dir = Join-Path $env:USERPROFILE '.config\opencode\commands'; Prefix = '~/.agents/skills' },
+    @{ Name = 'project opencode'; Dir = Join-Path $ProjectDir '.opencode\commands'; Prefix = '.agents/skills' }
+)
+
+function Get-ExpectedOpenCodeCommand([string]$SkillMdPath, [string]$SkillName, [string]$Prefix) {
+    $lines = [IO.File]::ReadAllLines($SkillMdPath, [Text.Encoding]::UTF8)
+    $endIdx = -1
+    for ($i = 1; $i -lt $lines.Count; $i++) { if ($lines[$i].Trim() -eq '---') { $endIdx = $i; break } }
+    $descLines = New-Object System.Collections.Generic.List[string]
+    for ($i = 1; $i -lt $endIdx; $i++) {
+        if ($lines[$i] -match '^description:') {
+            $descLines.Add($lines[$i])
+            $j = $i + 1
+            while ($j -lt $endIdx -and ($lines[$j].StartsWith(' ') -or $lines[$j].StartsWith("`t"))) { $descLines.Add($lines[$j]); $j++ }
+            break
+        }
+    }
+    $targetPath = "$($Prefix.TrimEnd('/'))/$SkillName/SKILL.md"
+    $parts = @('---') + $descLines.ToArray() + @('---', '', "Read and follow ``$targetPath`` verbatim.", '', '$ARGUMENTS')
+    return ($parts -join "`n") + "`n"
+}
+
 $stale = 0
 $rows = foreach ($skill in Get-ChildItem -LiteralPath $skillsSrc -Directory | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'SKILL.md') }) {
     $srcHashes = Get-SkillFileHashes $skill.FullName
@@ -53,6 +76,15 @@ $rows = foreach ($skill in Get-ChildItem -LiteralPath $skillsSrc -Directory | Wh
         if ($missing) { $details += "missing: $($missing -join ', ')" }
         if ($extra) { $details += "extra: $($extra -join ', ')" }
         [pscustomobject]@{ Skill = $skill.Name; Where = $loc.Name; State = $(if ($ok) { 'same' } else { 'STALE' }); Details = ($details -join '; '); Path = $dst }
+    }
+    foreach ($oc in $opencodeLocations) {
+        $dst = Join-Path $oc.Dir "$($skill.Name).md"
+        if (-not (Test-Path -LiteralPath $dst)) { continue }
+        $expected = Get-ExpectedOpenCodeCommand (Join-Path $skill.FullName 'SKILL.md') $skill.Name $oc.Prefix
+        $actual = ([IO.File]::ReadAllText($dst, [Text.Encoding]::UTF8)).Replace("`r`n", "`n")
+        $ok = ($actual -eq $expected)
+        if (-not $ok) { $stale++ }
+        [pscustomobject]@{ Skill = $skill.Name; Where = $oc.Name; State = $(if ($ok) { 'same' } else { 'STALE' }); Details = $(if ($ok) { '' } else { "changed: $($skill.Name).md" }); Path = $dst }
     }
 }
 

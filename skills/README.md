@@ -47,16 +47,16 @@ install_skills.bat project [agent]          - <project>\... (the folder that hol
 
 `agent` (default `claude`):
 
-| agent | project folder | global folder |
-|-------|----------------|---------------|
-| `claude` | `.claude\skills` | `%USERPROFILE%\.claude\skills` |
-| `codex`, `opencode` | `.agents\skills` | `%USERPROFILE%\.agents\skills` |
-| `antigravity` | `.agents\skills` | `%USERPROFILE%\.gemini\antigravity\skills` |
-| `all` | all of the above | all of the above |
+| agent | project folder | global folder | invocation |
+|-------|----------------|---------------|------------|
+| `claude` | `.claude\skills` | `%USERPROFILE%\.claude\skills` | `/ue-help` |
+| `codex` | `.agents\skills` | `%USERPROFILE%\.agents\skills` | `$ue-help` (or `/skills`) |
+| `opencode` | `.agents\skills` + `.opencode\commands` | `%USERPROFILE%\.agents\skills` + `%USERPROFILE%\.config\opencode\commands` | `/ue-help` |
+| `antigravity` | `.agents\skills` | `%USERPROFILE%\.agents\skills` + `%USERPROFILE%\.gemini\antigravity\skills` | `/ue-help` |
+| `all` | all of the above | all of the above | — |
 
-The skills are plain `SKILL.md` + scripts, the same for every agent; only the folder the agent reads differs.
-OpenCode also reads `.claude\skills`, so installing both for it duplicates the skills (harmless). Paths follow each
-tool's docs at the time of writing - if an agent does not see the skills, check its current docs.
+The skills follow the open [Agent Skills (`agentskills.io`)](https://agentskills.io) format (`SKILL.md` + scripts), the same for every agent.
+For OpenCode, `install_skills.bat` also writes thin slash-command wrappers into `.opencode\commands` (or `%USERPROFILE%\.config\opencode\commands`) pointing to `.agents/skills/<name>/SKILL.md` so `/ue-*` commands appear in the `/` menu without duplicating skill logic.
 
 * **Project** is enough for the usual start: `mkdir MyGame`, `git init`, `git submodule add https://github.com/life-exe/devops_ue`,
   `devops_ue\skills\install_skills.bat project`, open Claude Code in `MyGame`, `/ue-create-project` creates the project in place.
@@ -72,7 +72,7 @@ tool's docs at the time of writing - if an agent does not see the skills, check 
 
 ## Usage
 
-In Claude Code type `/ue-create-project` or just ask "create a new Unreal project".
+In Claude Code, Antigravity, or OpenCode type `/ue-create-project` (in Codex: `$ue-create-project` or `/skills`), or just ask "create a new Unreal project".
 
 The skill scripts can also be used without Claude:
 

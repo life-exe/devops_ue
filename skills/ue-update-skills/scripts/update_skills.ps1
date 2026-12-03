@@ -121,6 +121,20 @@ foreach ($t in $targets) {
     }
     Write-Host "$($t.Name): $($skills.Count) skills -> $($t.Dir)"
 }
+$syncOpenCode = Join-Path $SkillsSrc 'sync_opencode_commands.ps1'
+if (Test-Path -LiteralPath $syncOpenCode) {
+    $ocTargets = @(
+        @{ Name = 'user opencode'; Dir = Join-Path $env:USERPROFILE '.config\opencode\commands'; Prefix = '~/.agents/skills' },
+        @{ Name = 'project opencode'; Dir = Join-Path $ProjectRoot '.opencode\commands'; Prefix = '.agents/skills' }
+    )
+    foreach ($oc in $ocTargets) {
+        if (-not (Test-Path -LiteralPath $oc.Dir)) { continue }
+        $hasOurs = @($names | Where-Object { Test-Path -LiteralPath (Join-Path $oc.Dir "$_.md") })
+        if (-not $hasOurs) { continue }
+        & powershell -NoProfile -ExecutionPolicy Bypass -File $syncOpenCode -SkillsSrc $SkillsSrc -CommandsDir $oc.Dir -SkillPathPrefix $oc.Prefix
+        if ($LASTEXITCODE -ne 0) { throw "sync_opencode_commands.ps1 failed for $($oc.Dir)" }
+    }
+}
 $global:LASTEXITCODE = 0
 
 # ---------------------------------------------------------------------------------------------

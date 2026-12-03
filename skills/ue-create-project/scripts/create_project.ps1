@@ -232,12 +232,12 @@ else { throw 'Pass -ProjectDir <project folder> or -ParentDir <folder for <Proje
 
 # a folder prepared by hand may already hold the git repo, the devops_ue submodule and
 # project-local skills (devops_ue\skills\install_skills.bat project) - nothing else
-$allowedExisting = @('.git', '.gitmodules', 'devops_ue', '.claude', '.agents')
+$allowedExisting = @('.git', '.gitmodules', 'devops_ue', '.claude', '.agents', '.opencode')
 $existingItems = @()
 if (Test-Path -LiteralPath $ProjectRoot) { $existingItems = @(Get-ChildItem -LiteralPath $ProjectRoot -Force) }
 $blocking = @($existingItems | Where-Object { $allowedExisting -notcontains $_.Name } | ForEach-Object { $_.Name })
 if ($blocking.Count -gt 0) {
-    throw "Target folder is not empty: $ProjectRoot (only .git, .gitmodules, devops_ue, .claude and .agents may exist; found: $($blocking -join ', '))"
+    throw "Target folder is not empty: $ProjectRoot (only .git, .gitmodules, devops_ue, .claude, .agents and .opencode may exist; found: $($blocking -join ', '))"
 }
 $existingDevops = Join-Path $ProjectRoot 'devops_ue'
 $useExistingDevops = Test-Path -LiteralPath (Join-Path $existingDevops 'setup.bat')
@@ -323,6 +323,10 @@ if (Test-Path -LiteralPath $defsPath) {
             $sharedPacks.Add([pscustomobject]@{ Mount = $Matches[1]; Levels = $levels })
         }
     }
+    $syncOpenCode = Join-Path $skillsSrc 'sync_opencode_commands.ps1'
+    if ((Test-Path -LiteralPath $syncOpenCode) -and ((Test-Path -LiteralPath (Join-Path $ProjectRoot '.opencode')) -or (Test-Path -LiteralPath (Join-Path $ProjectRoot '.agents')))) {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File $syncOpenCode -SkillsSrc $skillsSrc -CommandsDir (Join-Path $ProjectRoot '.opencode\commands') -SkillPathPrefix '.agents/skills'
+    }
 }
 # Blueprint template variant: its packs (TemplateResources\...\Variant_X) are copied like the shared packs, into /Game/Variant_X
 if ($variantInfo) {
@@ -390,6 +394,10 @@ foreach ($pack in $sharedPacks) {
             Get-ChildItem -LiteralPath $src -Force | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $dst -Recurse -Force }
         }
     }
+    $syncOpenCode = Join-Path $skillsSrc 'sync_opencode_commands.ps1'
+    if ((Test-Path -LiteralPath $syncOpenCode) -and ((Test-Path -LiteralPath (Join-Path $ProjectRoot '.opencode')) -or (Test-Path -LiteralPath (Join-Path $ProjectRoot '.agents')))) {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File $syncOpenCode -SkillsSrc $skillsSrc -CommandsDir (Join-Path $ProjectRoot '.opencode\commands') -SkillPathPrefix '.agents/skills'
+    }
 }
 
 # ---------------------------------------------------------------------------------------------
@@ -455,6 +463,10 @@ if ($Type -eq 'Cpp') {
                 Add-IniLine $defaultEngine $engineSection "+ActiveClassRedirects=(OldClassName=`"$oldName`",NewClassName=`"$newName`")"
             }
         }
+    }
+    $syncOpenCode = Join-Path $skillsSrc 'sync_opencode_commands.ps1'
+    if ((Test-Path -LiteralPath $syncOpenCode) -and ((Test-Path -LiteralPath (Join-Path $ProjectRoot '.opencode')) -or (Test-Path -LiteralPath (Join-Path $ProjectRoot '.agents')))) {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File $syncOpenCode -SkillsSrc $skillsSrc -CommandsDir (Join-Path $ProjectRoot '.opencode\commands') -SkillPathPrefix '.agents/skills'
     }
 }
 
@@ -589,6 +601,10 @@ if (Test-Path -LiteralPath $skillsSrc) {
             Remove-Item -LiteralPath (Join-Path $skillsDst "$($skill.Name)\devops_source.txt") -Force -ErrorAction SilentlyContinue
             Write-Host "  $rel\$($skill.Name)"
         }
+    }
+    $syncOpenCode = Join-Path $skillsSrc 'sync_opencode_commands.ps1'
+    if ((Test-Path -LiteralPath $syncOpenCode) -and ((Test-Path -LiteralPath (Join-Path $ProjectRoot '.opencode')) -or (Test-Path -LiteralPath (Join-Path $ProjectRoot '.agents')))) {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File $syncOpenCode -SkillsSrc $skillsSrc -CommandsDir (Join-Path $ProjectRoot '.opencode\commands') -SkillPathPrefix '.agents/skills'
     }
 }
 
