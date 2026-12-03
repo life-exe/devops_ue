@@ -34,7 +34,10 @@ Connect devops_ue (https://github.com/life-exe/devops_ue) to the current folder.
 1. If the current folder is not a git repository yet, run `git init -b master`. If it is - keep it as is.
 2. If there is no devops_ue folder, run `git submodule add https://github.com/life-exe/devops_ue devops_ue`. If devops_ue is already in .gitmodules but the folder is empty, run `git submodule update --init devops_ue`.
 3. Run `update_submodules.bat` from inside the devops_ue folder.
-4. Ask me where and for which agent to install the devops_ue skills (global or project; claude, codex, opencode, antigravity or all) and run `devops_ue\skills\install_skills.bat <global|project> <agent>`.
+4. Ask me as two separate questions (do not combine them into one question):
+   - Where to install the devops_ue skills: `project` (this project only) or `global` (all folders)?
+   - For which agent: `claude`, `codex`, `opencode`, `antigravity`, or `all`?
+   Then run `devops_ue\skills\install_skills.bat <global|project> <agent>`.
 5. Then continue with the skills from devops_ue\skills (if they are not loaded in this session yet, read the SKILL.md files there directly):
    - no .uproject in the folder - offer to create a new project with the ue-create-project skill;
    - a .uproject already exists - run ue-help and suggest the next steps.
