@@ -156,6 +156,7 @@ if ($Format -eq 'Html') {
         'ue-format' = 'code'; 'ue-run-tests' = 'code'; 'ue-add-test' = 'code'; 'ue-docs' = 'code'; 'ue-plugin-create' = 'code'; 'ue-plugin-package' = 'code'
         'ue-target-create' = 'build'; 'ue-cook' = 'build'; 'ue-package' = 'build'
         'ue-web-setup' = 'web'; 'ue-web-deploy' = 'web'
+        'ue-verse-playground' = 'verse'
         'ue-help' = 'help'; 'ue-update-skills' = 'help'; 'ue-update-devops' = 'help'
     }
     $data = [ordered]@{

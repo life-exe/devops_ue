@@ -26,6 +26,7 @@
 | `ue-help` | Lists all skills with descriptions, scripts and parameters, where they are installed; recommends a skill for a task |
 | `ue-update-devops` | Updates the project's devops_ue submodule from its remote (or to a tag/commit): incoming commits, changed skills/templates, docs submodules, optional commit of the new devops_ue in the project; `-WhatIf` first |
 | `ue-update-skills` | Pulls devops_ue from its remote and reinstalls the skills into every place they are installed (user and project), then runs `check_skills.ps1`; `-WhatIf` shows incoming commits first |
+| `ue-verse-playground` | Verse without UEFN or a full engine build: installs [VersePlayground](https://github.com/Naotsun19B/VersePlayground) (sparse UE6-main + `verse.exe`), checks GitHub access / MSVC / Windows SDK / disk, creates Verse programs and runs them (args, stdin, timeout, compile errors); optional VS Code extension for debugging |
 
 The same overview without an agent: `powershell -ExecutionPolicy Bypass -File ue-help\scripts\skills_info.ps1`
 (`-Name <skill>` details, `-Full` everything, `-Where` install folders, `-Format Markdown|Json`, `-Lang ru|en|both`).

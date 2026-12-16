@@ -42,6 +42,7 @@ there, otherwise its Russian text falls back to English.
    * code: `ue-format`, `ue-run-tests`, `ue-add-test`, `ue-docs`, `ue-plugin-create`, `ue-plugin-package`
    * build and release: `ue-target-create`, `ue-cook`, `ue-package`
    * web: `ue-web-setup`, `ue-web-deploy`
+   * verse: `ue-verse-playground` (Verse without UEFN, not tied to the UE5 project)
    * help: `ue-help`, `ue-update-devops`, `ue-update-skills`
 
    For one skill (`-Name ue-cook`) the terminal output with its parameters is enough, no HTML needed unless asked.

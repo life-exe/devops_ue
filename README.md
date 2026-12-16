@@ -144,6 +144,7 @@ The **skills** folder contains skills for AI coding agents ([Claude Code](https:
 * **Project:** `ue-create-project`, `ue-upgrade-engine`, `ue-clean`, `ue-content-audit`
 * **Code:** `ue-format`, `ue-run-tests`, `ue-add-test`, `ue-docs`, `ue-plugin-create`, `ue-plugin-package`
 * **Build and release:** `ue-target-create`, `ue-cook`, `ue-package`
+* **Verse:** `ue-verse-playground` (Verse without UEFN, via [VersePlayground](https://github.com/Naotsun19B/VersePlayground))
 * **Help:** `ue-help`, `ue-update-devops`, `ue-update-skills`
 
 The skills are a thin layer over the same bat scripts and templates: the repository works without AI, and dangerous operations (deleting, installing, uploading) go through a dry run and a confirmation.
